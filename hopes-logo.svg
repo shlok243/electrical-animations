@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="HOPES Academy logo">
+<circle cx="100" cy="100" r="98" fill="#111"/>
+<circle cx="100" cy="100" r="90" fill="none" stroke="#FFC20E" stroke-width="3"/>
+<text x="100" y="98" text-anchor="middle" font-family="'Arial Black',Arial,Helvetica,sans-serif" font-weight="900" font-size="44" fill="#FFC20E">HOPES</text>
+<text x="100" y="128" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="24" letter-spacing="3" fill="#FFC20E">ACADEMY</text>
+<text x="100" y="156" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="14" fill="#fff">nurtures success</text>
+</svg>
