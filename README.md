@@ -15,3 +15,9 @@ without a build step. Fonts load from Google Fonts, so the viewer needs an inter
 2. Upload all files and the `thumbs` folder to the main branch.
 3. Settings > Pages > Deploy from a branch > `main` and `/ (root)` > Save.
 4. After about a minute the site is at `https://<your-username>.github.io/<repository-name>/`.
+
+## HOPES Academy branding
+- The logo is `assets/hopes-logo.svg`. To use the real logo, replace that file (or save a PNG as
+  `assets/hopes-logo.png` and change the three `hopes-logo.svg` names in the HTML files).
+- Footer styling is in `assets/hopes.css`. Contact details and the course list are in the
+  `<footer class="hopes">` block at the bottom of each HTML file.
