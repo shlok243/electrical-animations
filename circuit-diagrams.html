@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Thirteen animated circuit and panel wiring diagrams: motor starters and electrical meters.">
+<title>Electrical maintenance diagrams</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+/* layout: grouped lesson tabs, one wide canvas stage, controls under it, key points below */
+:root{--bg:#f4f6f8;--panel:#fff;--fg:#17212b;--muted:#5a6876;--line:#cdd5dd;--accent:#a85d00;--R:#d62828;--Y:#c79a00;--B:#1f5fbf;--neu:#111;--g:#1d8a52;--cu:#b4632a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161d;--panel:#18212b;--fg:#e8eef4;--muted:#9aabbb;--line:#3a4856;--accent:#ffb347;--R:#ff5a5f;--Y:#ffd23f;--B:#5aa0ff;--neu:#e9edf1;--g:#52cf8d;--cu:#e8955a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161d;--panel:#18212b;--fg:#e8eef4;--muted:#9aabbb;--line:#3a4856;--accent:#ffb347;--R:#ff5a5f;--Y:#ffd23f;--B:#5aa0ff;--neu:#e9edf1;--g:#52cf8d;--cu:#e8955a;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
+h1,h2{font-family:'Space Grotesk',system-ui,sans-serif;text-wrap:balance;margin:0}
+h1{font-size:1.7rem}h2{font-size:1.25rem;margin:14px 0 8px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.grp b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);min-width:130px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}
+button{font:600 14px Inter,system-ui,sans-serif;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px 11px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+canvas{display:block;width:100%;min-width:700px;aspect-ratio:960/540}
+label{display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px}
+label span{min-width:3.2em;color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{width:190px;accent-color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:22px;height:5px;border-radius:3px;vertical-align:middle;margin-right:5px}
+.legend em{display:inline-block;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #444;vertical-align:middle;margin-right:5px}
+ul{padding-left:20px;margin:8px 0;max-width:78ch}li{margin-bottom:5px}
+.note{color:var(--muted);font-size:14px;max-width:78ch}
+body{margin:0}
+.back{display:inline-block;margin-bottom:6px;font-size:14px;font-weight:600;color:var(--accent);text-decoration:none}
+.back:hover,.back:focus-visible{text-decoration:underline}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">&larr; All animations</a>
+<h1>Electrical maintenance diagrams</h1>
+<p class="note">Circuit diagrams and panel wiring, chapter 2. Every diagram from the textbook pages, animated step by step.</p>
+<div id="tabs"></div>
+<h2 id="title"></h2>
+<div class="stage"><canvas id="c" role="img"></canvas></div>
+<div class="row" id="ctl"></div>
+<div class="row"><button id="prev">◀ Previous</button><button id="next">Next ▶</button><button id="pause">Pause</button>
+<label>Animation speed <input id="spd" type="range" min="0.2" max="2" step="0.1" value="1"></label></div>
+<div class="legend"><span><i style="background:var(--R)"></i>Red: phase (live) or positive</span><span><i style="background:var(--Y)"></i>Yellow phase</span><span><i style="background:var(--B)"></i>Blue phase</span><span><i style="background:var(--neu)"></i>Black: neutral or negative</span><span><em></em>White dots: direction of current</span></div>
+<div id="notes"></div>
+<p class="note">Arrow keys change the lesson, space pauses. On A.C. circuits the dots show one half-cycle of current. Values are simplified for teaching.</p>
+</main>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),$=i=>document.getElementById(i),TAU=Math.PI*2,D=Math.PI/180;
+let C={},S={},T=0,cur=0,paused=false;
+const col=()=>{const s=getComputedStyle(document.documentElement);for(const k of ['panel','fg','muted','line','accent','R','Y','B','neu','g','cu'])C[k]=s.getPropertyValue('--'+k).trim()};
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u,pt=(a,b,r,g)=>[a+r*Math.cos(g),b+r*Math.sin(g)];
+function txt(s,a,b,o={}){x.fillStyle=o.c||C.fg;x.font=(o.b?'600 ':'')+(o.z||16)+'px Inter,system-ui,sans-serif';x.textAlign=o.a||'center';x.textBaseline='middle';x.fillText(s,a,b)}
+function line(p,c,w=3,dash){x.beginPath();p.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.strokeStyle=c;x.lineWidth=w;x.setLineDash(dash||[]);x.lineCap='round';x.lineJoin='round';x.stroke();x.setLineDash([])}
+function circ(a,b,r,f,s,w=2){x.beginPath();x.arc(a,b,r,0,TAU);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.lineWidth=w;x.stroke()}}
+function box(a,b,w,h,f,s,lw=2){x.beginPath();x.roundRect(a,b,w,h,5);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.lineWidth=lw;x.stroke()}}
+function arrow(a,b,c2,d,c,w=4){const g=Math.atan2(d-b,c2-a);line([[a,b],[c2-6*Math.cos(g),d-6*Math.sin(g)]],c,w);x.beginPath();x.moveTo(c2,d);x.lineTo(c2-12*Math.cos(g-.5),d-12*Math.sin(g-.5));x.lineTo(c2-12*Math.cos(g+.5),d-12*Math.sin(g+.5));x.fillStyle=c;x.fill()}
+const dot=(a,b)=>circ(a,b,4.5,'#fff','rgba(0,0,0,.7)',1.6);
+/* wire with optional flowing current dots; flow>0 goes along the point order, flow<0 against it */
+function wire(p,c,flow,o={}){if(!o.nl)line(p,c,o.w||4,o.dash);if(!flow)return;const L=[0];for(let i=1;i<p.length;i++)L.push(L[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));const tot=L[L.length-1],gap=o.gap||32,off=(((T*46*flow)%gap)+gap)%gap;
+ for(let d=off;d<tot;d+=gap){let i=1;while(i<L.length-1&&L[i]<d)i++;const u=(d-L[i-1])/((L[i]-L[i-1])||1);dot(lerp(p[i-1][0],p[i][0],u),lerp(p[i-1][1],p[i][1],u))}}
+const jn=(a,b)=>circ(a,b,5,C.fg);
+function cover(a,b,c2,d){line([[a,b],[c2,d]],C.panel,14)}
+/* switch on a vertical wire, top pivot at (a,b), height h */
+function swv(a,b,h,on,c){x.fillStyle=C.panel;x.fillRect(a-8,b,16,h);circ(a,b,5,C.fg);circ(a,b+h,5,C.fg);line([[a,b],on?[a,b+h-3]:[a+h*.5,b+h*.8]],c||C.fg,4)}
+function swh(a,b,w,on,c){x.fillStyle=C.panel;x.fillRect(a,b-8,w,16);circ(a,b,5,C.fg);circ(a+w,b,5,C.fg);line([[a,b],on?[a+w-3,b]:[a+w*.8,b-w*.5]],c||C.fg,4)}
+function fuse(a,b,h,blown){cover(a,b,a,b+h);box(a-7,b+4,14,h-8,C.panel,C.fg,2.5);if(!blown)line([[a,b+4],[a,b+h-4]],C.fg,1.5)}
+function zig(a,b,c2,d,n=6,amp=9){cover(a,b,c2,d);const g=Math.atan2(d-b,c2-a),L=Math.hypot(c2-a,d-b),p=[[a,b]];for(let i=0;i<n;i++){const u=(i+.5)/n,s=i%2?-amp:amp;p.push([a+(c2-a)*u-Math.sin(g)*s,b+(d-b)*u+Math.cos(g)*s])}p.push([c2,d]);line(p,C.fg,2.5)}
+/* coil of loops along a line; bulge to one side */
+function coil(a,b,c2,d,n=5,r=8,c){cover(a,b,c2,d);const g=Math.atan2(d-b,c2-a),L=Math.hypot(c2-a,d-b),s=L/n;x.strokeStyle=c||C.fg;x.lineWidth=2.5;for(let i=0;i<n;i++){const m=[a+(c2-a)*(i+.5)/n,b+(d-b)*(i+.5)/n];x.beginPath();x.arc(m[0],m[1],s/2,g+Math.PI,g,false);x.stroke()}}
+function motor(a,b,r,ang,label,live){circ(a,b,r,C.panel,live?C.accent:C.fg,live?5:4);for(let i=0;i<4;i++)line([[a,b],pt(a,b,r-7,ang+i*TAU/4)],C.line,4);circ(a,b,6,C.fg);txt(label,a,b-r-14,{b:1,z:15})}
+function gauge(a,b,r,l,c){circ(a,b,r,C.panel,C.fg,3);txt(l,a,b-3,{b:1,z:r*.8,c:c||C.fg})}
+function bar(a,b,w,h,v,label,c,vl){box(a,b,w,h,null,C.line);if(v>0)box(a,b,Math.max(4,w*cl(v,0,1)),h,c||C.accent);txt(label,a,b-12,{a:'left',z:14,c:C.muted});if(vl)txt(vl,a+w,b-12,{a:'right',z:14,b:1})}
+/* controls */
+function btn(label,fn,on){const e=document.createElement('button');e.textContent=label;if(on!==undefined)e.setAttribute('aria-pressed',on);e.onclick=()=>fn(e);$('ctl').append(e);return e}
+function toggle(label,key,after){btn(label,e=>{S[key]=!S[key];e.setAttribute('aria-pressed',!!S[key]);after&&after()},!!S[key])}
+function choose(key,opts,after){const g=[];opts.forEach((o,i)=>g.push(btn(o,()=>{S[key]=i;g.forEach((e,j)=>e.setAttribute('aria-pressed',i==j));after&&after(i)},S[key]==i)))}
+const SL={};
+function slider(label,key,min,max,step,fmt=v=>v){const l=document.createElement('label');l.append(label+' ');const i=document.createElement('input'),o=document.createElement('span');Object.assign(i,{type:'range',min,max,step,value:S[key],id:'r_'+key});o.textContent=fmt(S[key]);i.oninput=()=>{S[key]=+i.value;o.textContent=fmt(S[key]);SL[key]&&SL[key]()};SL[key]=null;l.append(i,o);$('ctl').append(l);return {set(v){S[key]=v;i.value=v;o.textContent=fmt(v)}}}
+const scenes=[];let H={};
+function pb(a,b,w,nc,pressed){const closed=nc?!pressed:pressed;x.fillStyle=C.panel;x.fillRect(a,b-9,w,18);circ(a,b,5,C.fg);circ(a+w,b,5,C.fg);line([[a,b],closed?[a+w-3,b]:[a+w*.8,b-w*.4]],C.fg,4);const py=b-(pressed?10:20);line([[a+w/2,py],[a+w/2,b-34]],C.fg,3);line([[a+w/2-10,b-34],[a+w/2+10,b-34]],C.fg,5)}
+
+scenes.push({g:'Induction motor',tab:'DOL starter',title:'D.O.L. starter with I.C.T.P. switch: power and control circuit',
+notes:['The I.C.T.P. (iron clad triple pole) switch isolates the motor and holds the fuses that protect the supply.','Press START: the contactor coil gets R phase through STOP and START, and neutral N. The main contacts close and the motor gets full line voltage.','The hold-on contact is in parallel with START. Once the contactor closes, it keeps the coil energised after START is released.','STOP is normally closed (NC). The overload relay NC contact opens on overload. Either one drops the contactor and the motor stops.','Starting current is 6 to 7 times full load current, so D.O.L. starting is used only for small motors. If the supply fails the coil drops out, so the motor does not restart by itself (no-volt protection).'],
+init(){S={ictp:true,start:0,stop:0,trip:false,con:false,s:0,a:0}},
+ui(){toggle('I.C.T.P. switch ON','ictp');btn('START',()=>S.start=.7);btn('STOP',()=>S.stop=.7);toggle('Simulate overload trip','trip')},
+draw(dt){S.start=Math.max(0,S.start-dt);S.stop=Math.max(0,S.stop-dt);
+ const ce=S.ictp&&!S.trip&&S.stop<=0&&(S.start>0||S.con);S.con=ce;const pw=ce;
+ S.s=pw?Math.min(.98,S.s+dt*(.5*(1-S.s)+.05)):Math.max(0,S.s-dt*.3);S.a+=dt*S.s*14;const I=pw?1+(1-S.s)*5.5:0;
+ const P=[70,120,170];P.forEach((px,i)=>{const c=[C.R,C.Y,C.B][i];wire([[px,40],[px,415]],c,pw?1:0);txt('RYB'[i],px,22,{b:1,c});swv(px,75,40,S.ictp);fuse(px,135,40);swv(px,215,36,S.con);coil(px,285,px,325,3,8)});
+ line([[45,62],[195,62],[195,185],[45,185],[45,62]],C.muted,2,[6,5]);
+ txt('I.C.T.P. switch + fuses',205,125,{a:'left',b:1});txt('Contactor main contacts',205,233,{a:'left',b:1});txt(S.trip?'Overload relay: TRIPPED':'Overload relay (heaters)',205,305,{a:'left',b:1,c:S.trip?C.R:C.fg});
+ box(60,405,120,14,C.panel,C.fg);motor(120,465,45,S.a,'',pw);txt('3-phase squirrel cage motor',205,470,{a:'left',b:1});
+ bar(330,380,230,16,S.s,'Motor speed',C.g,Math.round(S.s*100)+'%');bar(330,440,230,16,I/6.5,'Line current (times full load)',I>3?C.R:C.accent,I.toFixed(1)+'x');
+ txt('Starting current is very high: 6 to 7 times',445,490,{z:14,c:C.muted});
+ /* control circuit */
+ txt('CONTROL CIRCUIT',770,22,{b:1,c:C.muted});txt('R',610,40,{b:1,c:C.R});txt('N',930,40,{b:1,c:C.neu});
+ const f=ce?1:0,R=C.R,N=C.neu;
+ wire([[610,50],[610,130],[650,130]],R,f);wire([[700,130],[730,130]],R,f);wire([[730,130],[750,130]],R,f);wire([[800,130],[830,130]],R,f&&S.start>0?1:0);
+ wire([[730,130],[730,200],[750,200]],R,f&&S.con?1:0);wire([[800,200],[830,200],[830,130]],R,f&&S.con?1:0);
+ wire([[830,130],[880,130],[880,200]],R,f);wire([[880,200],[880,300]],R,f);wire([[880,370],[880,430],[930,430],[930,50]],N,f);
+ pb(650,130,50,true,S.stop>0);pb(750,130,50,false,S.start>0);swh(750,200,50,S.con);swv(880,200,50,!S.trip);
+ jn(730,130);jn(830,130);jn(830,200);
+ box(860,300,40,70,S.con?C.accent:C.panel,C.fg,3);txt('K',880,335,{b:1,c:S.con?'#111':C.fg});
+ txt('STOP (NC)',675,85,{b:1,z:14});txt('START (NO)',775,85,{b:1,z:14});txt('Hold-on contact',775,228,{z:14});txt('Overload NC',862,272,{a:'right',z:14});txt('Contactor coil',850,335,{a:'right',z:14});
+ txt(S.trip?'Overload: contactor dropped':S.con?'Running: coil held by hold-on contact':S.ictp?'Press START':'Switch is OFF',760,490,{b:1,z:16,c:S.con?C.g:S.trip?C.R:C.fg})}});
+
+scenes.push({g:'Induction motor',tab:'Capacitor start',title:'Single-phase capacitor start induction motor',
+notes:['A single winding on single-phase supply gives only a pulsating field, so there is no starting torque.','The auxiliary (starting) winding has a capacitor in series. The capacitor makes its current lead the main winding current by about 90 degrees, which gives a rotating field.','The centrifugal switch keeps the auxiliary winding in circuit during starting.','At about 75 percent of full speed the weights fly out and the switch opens. The motor then runs on the main winding alone.'],
+init(){S={on:false,s:0,a:0,cut:false}},
+ui(){toggle('Supply switch ON','on')},
+draw(dt){if(S.on){S.s=Math.min(.97,S.s+dt*.38*(.97-S.s));if(S.s>.75)S.cut=true}else{S.s=Math.max(0,S.s-dt*.4);if(S.s<.05)S.cut=false}
+ S.a+=dt*S.s*16;const on=S.on?1:0,aux=S.on&&!S.cut?1:0;
+ wire([[60,248],[60,100],[540,100]],C.R,on);wire([[540,440],[60,440],[60,292]],C.neu,on);
+ swh(100,100,60,S.on);circ(60,270,22,C.panel,C.fg,3);txt('~',60,268,{z:26,b:1});txt('Single-phase supply',70,64,{a:'left',z:14,b:1});
+ wire([[250,100],[250,210]],C.R,on);wire([[250,330],[250,440]],C.neu,on);coil(250,210,250,330,5,8);
+ wire([[430,100],[430,150]],C.R,aux);wire([[430,180],[430,230]],C.R,aux);wire([[430,290],[430,330]],C.R,aux);wire([[430,410],[430,440]],C.neu,aux);
+ cover(430,150,430,180);line([[414,150],[446,150]],C.fg,4);line([[414,180],[446,180]],C.fg,4);swv(430,230,60,!S.cut);coil(430,330,430,410,4,8);
+ jn(250,100);jn(430,100);jn(250,440);jn(430,440);
+ txt('Main (running)',232,262,{a:'right',b:1});txt('winding',232,280,{a:'right',b:1});txt('Capacitor',452,165,{a:'left',b:1});txt('Centrifugal switch',452,262,{a:'left',b:1,c:S.cut?C.R:C.fg});txt('Auxiliary (starting) winding',452,372,{a:'left',b:1});
+ txt('L (phase)',420,82,{z:14,c:C.R,b:1});txt('N (neutral)',470,458,{z:14,b:1});
+ motor(760,150,68,S.a,'',S.on);for(let i=0;i<2;i++){const g=S.a+i*Math.PI;circ(...pt(760,150,lerp(14,48,S.s),g),6,S.cut?C.accent:C.fg)}txt('Rotor with centrifugal weights',760,245,{z:14,c:C.muted});
+ bar(640,285,240,14,S.s,'Rotor speed',C.g,Math.round(S.s*100)+'%');line([[640+240*.75,278],[640+240*.75,306]],C.R,3);txt('switch opens at 75%',640+240*.75,322,{z:13,c:C.R});
+ const ox=720,oy=420;txt('Winding currents',ox+40,350,{b:1,z:14});arrow(ox-80,oy,ox+120,oy,C.neu,3);txt('V',ox+130,oy,{b:1,z:14});
+ if(S.on){arrow(ox-80,oy,ox+10,oy+55,C.accent,4);txt('I main (lags)',ox+30,oy+72,{z:13,c:C.accent});}
+ if(aux){arrow(ox-80,oy,ox+10,oy-55,C.B,4);txt('I aux (leads, via capacitor)',ox+30,oy-72,{z:13,c:C.B})}
+ txt(!S.on?'Switch ON to start':aux?'Starting: 90 degrees between winding currents':'Running on main winding',ox+20,527,{b:1,z:15,c:aux?C.accent:C.g})}});
+
+let hs;
+scenes.push({g:'Induction motor',tab:'Autotransformer',title:'Auto-transformer starter for a 3-phase induction motor',
+notes:['Parts: main switch, auto-transformer with tappings, star point, changeover (START/RUN) switch, overload relay and no-volt release coil.','START: the winding is star connected and the motor is fed from a tapping, so it gets only 50, 65 or 80 percent of line voltage.','Starting torque goes with voltage squared. At 65 percent tap the motor torque is about 42 percent of D.O.L., but the line current falls to about 42 percent too (the transformer current ratio helps).','RUN: the changeover switch removes the transformer and connects the motor straight to full supply. The no-volt release coil holds the handle in RUN and drops it on power failure.'],
+init(){S={sup:true,pos:0,tap:1,s:0,a:0,auto:0}},
+ui(){toggle('Main switch ON','sup');choose('pos',['OFF','START','RUN'],()=>{S.auto=0;S.pos=S.pos;build()});choose('tap',['50% tap','65% tap','80% tap']);btn('Auto: START then RUN',()=>{S.pos=1;S.auto=6;build()})},
+draw(dt){const tf=[.5,.65,.8][S.tap];if(S.auto>0){S.auto-=dt;if(S.auto<=0){S.pos=2;build()}}
+ const sup=S.sup,st=sup&&S.pos==1,run=sup&&S.pos==2,V=st?tf:run?1:0;S.s=V?Math.min(.97,S.s+dt*.9*V*V*(1-S.s)):Math.max(0,S.s-dt*.3);S.a+=dt*S.s*14;
+ const ys=[160,250,340],cs=[C.R,C.Y,C.B],xt=430-200*tf;
+ line([[430,ys[0]],[430,ys[2]]],st?C.fg:C.line,4,st?[]:[6,6]);if(st)jn(430,ys[1]);
+ ys.forEach((y,i)=>{const c=cs[i];txt('RYB'[i],25,y,{b:1,c});
+  wire([[40,y],[70,y]],c,sup&&(st||run)?1:0);swh(70,y,40,sup);wire([[110,y],[170,y]],c,st||run?1:0);jn(170,y);
+  wire([[170,y],[xt,y]],c,st?tf*tf*1.3:0);wire([[xt,y],[430,y]],c,st?(tf-tf*tf)*1.3:0);coil(230,y,430,y,8,8);
+  wire([[xt,y],[xt,y+25],[520,y+25]],c,st?tf*1.3:0);jn(xt,y);
+  wire([[170,y],[170,y-30],[520,y-30]],c,run?1:0);
+  const bl=S.pos==1?[520,y+25]:S.pos==2?[520,y-30]:[515,y-3];line([[580,y-3],bl],C.fg,4);circ(520,y+25,4,C.fg);circ(520,y-30,4,C.fg);circ(580,y-3,5,C.fg);
+  wire([[580,y-3],[760,y-3]],c,V?1:0);coil(640,y-3,700,y-3,4,7)});
+ line([[566,ys[0]],[566,ys[2]]],C.muted,2,[4,5]);box(770,140,26,220,C.panel,C.fg);motor(862,250,86,S.a,'',V>0);
+ txt('Main switch',90,118,{b:1,z:14});txt('Auto-transformer',330,96,{b:1});txt('Tapping',xt,ys[2]+62,{b:1,z:14,c:C.accent});line([[xt,ys[2]+50],[xt,ys[2]+12]],C.accent,2);txt('Star point',438,205,{z:13,b:1,a:'left'});
+ txt('Changeover',545,ys[2]+60,{b:1,z:14});txt('switch',545,ys[2]+77,{b:1,z:14});txt('RUN',500,ys[0]-44,{z:13,c:C.g,b:1});txt('START',497,ys[0]+40,{z:13,c:C.accent,b:1});txt('Overload relay',670,ys[2]+30,{z:14,b:1});txt('NVR coil holds handle in RUN',545,522,{z:13,c:C.muted});
+ bar(40,455,250,14,V,'Voltage at motor',C.B,Math.round(V*100)+'%');bar(320,455,250,14,S.s,'Motor speed',C.g,Math.round(S.s*100)+'%');
+ const il=st?tf*tf*(1-S.s*.8):run?.15+.85*(1-S.s):0;bar(600,455,250,14,il,'Line current (1 = D.O.L. start)',C.accent,il.toFixed(2));
+ txt(!sup?'Main switch is OFF':S.pos==0?'Select START':st?'START: reduced voltage from tapping':'RUN: full voltage, transformer out',480,500,{b:1,c:run?C.g:C.fg})}});
+
+scenes.push({g:'Induction motor',tab:'Slip-ring starter',title:'3-phase slip ring induction motor with rotor resistance starter',
+notes:['A slip ring motor has a wound rotor. Its three ends go through slip rings and brushes to an external 3-phase rheostat (rotor resistance starter).','At starting, full resistance is in the rotor circuit. This gives high starting torque and low starting current. The graph shows the peak torque at low speed.','As the motor speeds up the handle cuts out resistance step by step. The peak of the curve moves to higher speed.','At the end all resistance is out and the rotor rings are short circuited, so the motor runs like a squirrel cage motor.','Try starting with all resistance cut out: the motor has too little torque to start against the load.'],
+init(){S={on:true,pos:0,N:0,a:0,at:-1}},
+ui(){toggle('Supply ON','on');H.pos=slider('Resistance cut out','pos',0,1,.01,v=>Math.round(v*100)+'%');btn('Auto: cut out step by step',()=>{S.at=0;S.pos=0;H.pos.set(0)})},
+draw(dt){if(S.at>=0){S.at+=dt;S.pos=Math.min(1,Math.floor(S.at/2.6)*.25);H.pos.set(S.pos);if(S.pos>=1)S.at=-1}
+ const sm=.12+(1-S.pos),Tq=(n,m=sm)=>{const sl=1-n;return 2*m*sl/(sl*sl+m*m)};
+ if(S.on){S.N=cl(S.N+dt*1.4*(Tq(S.N)-.3),0,.985)}else S.N=Math.max(0,S.N-dt*.3);S.a+=dt*S.N*14;
+ const on=S.on?1:0,slip=1-S.N,Ir=on?slip/Math.hypot(sm,slip):0,fl=on*(.25+.9*Ir);
+ [[60,120,200,C.R],[100,100,260,C.Y],[140,80,320,C.B]].forEach(([px,y,tx,c],i)=>{wire([[px,30],[px,y],[tx,y],[tx,150]],c,on);txt('RYB'[i],px,16,{b:1,c})});
+ box(190,150,140,24,C.panel,C.fg);txt('Stator terminals',260,162,{z:12,c:C.muted});circ(260,300,115,C.panel,on?C.accent:C.fg,6);
+ for(let i=0;i<12;i++)circ(...pt(260,300,100,i*TAU/12),4,C.cu);circ(260,300,78,C.panel,C.line,3);for(let i=0;i<8;i++)circ(...pt(260,300,62,S.a+i*TAU/8),7,C.cu);circ(260,300,8,C.fg);
+ line([[375,300],[520,300]],C.muted,8);[420,445,470].forEach(a=>{box(a-5,282,10,36,C.panel,C.fg,3)});txt('Slip rings',430,372,{z:14,b:1});
+ const rows=[200,255,350],xs=lerp(860,540,S.pos),cs=[C.R,C.Y,C.B];
+ [[[420,282],[420,200]],[[445,282],[445,255]],[[470,318],[470,350]]].forEach(([a,b],i)=>{const y=rows[i];wire([a,b,[540,y]].map(q=>q),cs[i],0);wire([[a[0],a[1]],[a[0],y],[xs,y]],cs[i],fl*(i==2?-1:1))});
+ rows.forEach(y=>zig(540,y,860,y,10,9));
+ x.globalAlpha=.65;rows.forEach(y=>{x.fillStyle=C.panel;x.fillRect(xs+2,y-12,860-xs,24)});x.globalAlpha=1;
+ rows.forEach(y=>{if(xs<858){x.save();x.globalAlpha=.4;zig(xs,y,860,y,Math.max(1,Math.round((860-xs)/32)),9);x.restore()}});
+ line([[xs,rows[0]],[xs,rows[2]]],C.fg,6);rows.forEach(y=>jn(xs,y));rows.forEach((y,i)=>wire([[540,y],[xs,y]],cs[i],fl*(i==2?-1:1),{nl:1}));
+ txt('Rotor resistance starter (3-phase rheostat)',700,168,{b:1});txt('Brushes and slip rings feed the rotor winding to the rheostat',705,184,{z:13,c:C.muted});
+ bar(40,470,270,14,S.N,'Rotor speed',C.g,Math.round(S.N*100)+'%');bar(40,510,270,14,1-S.pos,'Rotor resistance in circuit',C.accent,Math.round((1-S.pos)*100)+'%');
+ const gx=560,gy=400,gw=340,gh=105;line([[gx,gy],[gx,gy+gh],[gx+gw,gy+gh]],C.muted,2);txt('speed',gx+gw/2,gy+gh+14,{z:13,c:C.muted});txt('torque',gx,gy-9,{z:13,c:C.muted,a:'left'});
+ [0,.33,.66,1].forEach(p=>{const m=.12+1-p,pp=[];for(let n=0;n<=1.001;n+=.02)pp.push([gx+n*gw,gy+gh-Math.min(1.1,Tq(n,m))/1.1*gh]);line(pp,C.line,2)});
+ const pp=[];for(let n=0;n<=1.001;n+=.02)pp.push([gx+n*gw,gy+gh-Math.min(1.1,Tq(n))/1.1*gh]);line(pp,C.accent,4);
+ line([[gx,gy+gh-.3/1.1*gh],[gx+gw,gy+gh-.3/1.1*gh]],C.R,2,[6,5]);txt('load',gx+6,gy+gh-.3/1.1*gh-9,{z:12,c:C.R,a:'left'});circ(gx+S.N*gw,gy+gh-Math.min(1.1,Tq(S.N))/1.1*gh,7,C.g,C.fg);
+ txt(!S.on?'Supply OFF':S.N<.03&&Tq(0)<.3?'Not enough starting torque: add resistance':S.pos<1?'Cut out resistance as speed rises':'Running with rotor short circuited',240,430,{b:1,z:14,c:S.N<.03&&S.on&&Tq(0)<.3?C.R:C.fg})}});
+const PV=[200,300],ang=p=>(-80+90*p)*D,studP=k=>.2+.16*(k-1),SK=[1,2,3,4,5,6].map(k=>pt(PV[0],PV[1],170,ang(studP(k))));
+function dcStep(dt,mode){
+ const on=S.on,k=S.pos>=.2-1e-6?Math.min(6,Math.floor((S.pos-.2)/.16+1e-6)+1):0,Rs=k?(6-k)*.25:0;
+ const If=mode=='nlr'?0:(on&&k?1/(1+2*S.fr):0),Il=mode=='nlr'?.05+.6*S.load:.1+.4*S.load;
+ const Ia=on&&k?cl((1-S.w)/(.15+Rs),0,9):0;
+ const nvc=S.ol?0:mode=='4pt'?(on?1:0):mode=='nlr'?Ia:If,thr=mode=='4pt'?.5:mode=='nlr'?.2:.4,hold=on&&nvc>=thr;
+ if(S.at>=0){S.at+=dt;S.pos=[0,.2,.36,.52,.68,.84,1][Math.min(6,Math.floor(S.at/1.7))];H.pos&&H.pos.set(S.pos);if(S.at>13)S.at=-1}
+ if(S.pos<.999)S.held=false;if(S.pos>=.999&&hold)S.held=true;
+ if(S.held&&!hold){S.held=false;S.spring=true;S.at=-1}
+ if(S.spring&&S.pos>0){S.pos=Math.max(0,S.pos-dt*1.6);H.pos&&H.pos.set(S.pos)}else S.spring=false;
+ S.w=cl(S.w+dt*.9*(Math.min(Ia,2.5)-Il*(on?1:1.2)),0,1);S.a+=dt*S.w*14;
+ return {k,Rs,If,Il,Ia,nvc,thr,hold,fm:on&&k?.35+Math.min(1.2,Ia+If):0};
+}
+function dcInit(){S={on:true,pos:0,held:false,spring:false,w:0,a:0,ol:false,fr:0,load:.6,at:-1}}
+function dcUI(fr){toggle('Supply ON','on');H.pos=slider('Starter handle','pos',0,1,.01,v=>v<.2?'OFF':v>=.999?'RUN':'stud '+(Math.floor((v-.2)/.16+1e-6)+1));SL.pos=()=>{S.spring=false;S.at=-1};
+ btn('Auto: move handle stud by stud',()=>{S.at=0;S.spring=false;S.pos=0;S.held=false});if(fr)H.fr=slider('Field regulator','fr',0,1,.01,v=>v<.1?'min R':v>.9?'max R':Math.round(v*100)+'%');slider('Load','load',0,1,.05,v=>Math.round(v*100)+'%');toggle('Overload (O.L.C. trips)','ol')}
+function dcDraw(dt,mode){
+ const q=dcStep(dt,mode),on=S.on,{k,Rs,If,Il,Ia,fm}=q,red=C.R,neu=C.neu,tip=pt(PV[0],PV[1],185,ang(S.pos)),tot=fm;
+ const E=pt(PV[0],PV[1],105,ang(1)),I0=pt(PV[0],PV[1],105,ang(S.pos)),inner=[];for(let p=.2;p<=1.0001;p+=.04)inner.push(pt(PV[0],PV[1],105,ang(p)));
+ const nlr=mode=='nlr';
+ /* supply and main rails */
+ wire([[40,250],[40,60],[200,60],[200,300]],red,tot);wire([[900,500],[40,500],[40,310]],neu,tot);
+ box(22,250,36,60,C.panel,C.fg,3);txt('+',40,266,{b:1,c:red,z:20});txt('-',40,296,{b:1,z:20});txt('D.C.',64,322,{z:12,a:'left'});txt('supply',64,337,{z:12,a:'left'});
+ swh(80,60,60,on);swh(80,500,60,on);txt('Double pole switch (I.C.D.P.)',110,38,{z:13,b:1});
+ line([[110,90],[450,90],[450,450],[110,450],[110,90]],C.muted,2,[6,5]);txt('STARTER',160,106,{b:1,z:13,c:C.muted});
+ coil(200,100,200,150,3,8);txt('O.L.C.',166,125,{z:13,b:1});box(222,112,14,26,S.ol?C.R:C.panel,C.fg,2);jn(200,90);txt('L',184,82,{b:1});
+ /* stud chain */
+ for(let i=0;i<5;i++){x.globalAlpha=i+1>=k&&k?1:.35;zig(SK[i][0],SK[i][1],SK[i+1][0],SK[i+1][1],3,7);x.globalAlpha=1}
+ if(!nlr){x.strokeStyle=C.cu;x.lineWidth=7;x.beginPath();x.arc(PV[0],PV[1],105,ang(.2),ang(1));x.stroke()}
+ SK.forEach((s,i)=>{circ(s[0],s[1],7,k==i+1?C.accent:C.fg);const l=pt(PV[0],PV[1],196,ang(studP(i+1)));txt(i+1,l[0],l[1],{z:13,b:1})});
+ const lo=pt(PV[0],PV[1],205,ang(0));txt('OFF',lo[0]+18,lo[1]+10,{z:12,b:1,c:C.muted});
+ /* terminals and outside wiring */
+ wire([[SK[5][0],SK[5][1]],[450,329],[560,329],[650,329]],red,Ia>0?.3+Math.min(1.2,Ia):0);
+ if(!nlr){wire(mode=='3pt'?[[E[0],E[1]],[303,362],[340,362]]:[[E[0],E[1]],[303,420],[450,420]],red,If>0?.6:0);
+  if(mode=='3pt')wire([[400,362],[420,362],[420,420],[450,420]],red,If>0?.6:0);
+  wire([[450,420],[560,420],[760,420],[900,420],[900,500]],red,If>0?.6:0);
+  if(mode=='4pt'){wire([[200,60],[480,60],[480,362],[400,362]],red,on?.5:0);wire([[340,362],[340,500]],neu,on?.5:0);jn(340,500)}
+ }else{wire([[367,345],[367,329]],red,0);wire([[400,362],[430,362],[430,329]],red,Ia>0?.3+Math.min(1.2,Ia):0)}
+ wire([[750,329],[nlr?760:900,329]].concat(nlr?[]:[[900,500]]),neu,Ia>0?.3+Math.min(1.2,Ia):0);
+ if(nlr)wire([[860,329],[900,329],[900,500]],neu,Ia>0?.3+Math.min(1.2,Ia):0);
+ jn(450,329);txt('A',466,318,{b:1});if(!nlr){jn(450,420);txt('F',466,410,{b:1})}
+ motor(700,329,50,S.a,'',S.w>.02);txt(nlr?'Series motor armature':'Armature',700,396,{z:13,b:1});
+ if(nlr){coil(760,329,860,329,5,8);txt('Series field',810,308,{z:13,b:1})}else{coil(560,420,760,420,8,8);txt('Shunt field winding',660,450,{z:13,b:1});jn(900,420)}
+ /* NVC / NLR magnet */
+ const lit=q.hold&&S.pos>=.999,sh=S.ol&&mode!='nlr';
+ box(340,345,60,34,lit?C.g:C.panel,sh?C.R:C.fg,3);txt(nlr?'N.L.R.':'N.V.C.',370,362,{z:12,b:1,c:lit?'#111':C.fg});
+ /* spring, arm */
+ zig(120,350,190,308,4,6);txt('Spring',130,372,{z:12});
+ line([[PV[0],PV[1]],tip],C.fg,7);circ(tip[0],tip[1],9,C.fg);txt('Handle',240,352,{z:12,b:1});
+ const sp=pt(PV[0],PV[1],150,ang(S.pos));box(sp[0]-8,sp[1]-8,16,16,C.cu,C.fg,2);if(S.pos>=.999)txt('S.I.P.',332,304,{z:11,b:1});
+ circ(PV[0],PV[1],10,C.fg);
+ /* current dots on top */
+ if(k){const f=.3+Math.min(1.2,Ia);wire([PV,SK[k-1]],red,Ia>0?f:0,{nl:1});wire(SK.slice(k-1),red,Ia>0?f:0,{nl:1});
+  if(!nlr&&If>0){wire([I0].concat(inner.filter(p=>p[0]>I0[0]-1||true)).slice(0,1).concat([E]),red,.6,{nl:1})}}
+ /* readouts */
+ bar(500,60,230,14,Ia/(Il*20),'Armature current',Ia/Il>8?C.R:C.accent,(Ia/Il).toFixed(1)+'x full load');
+ const spd=mode=='nlr'?S.w:(If>0?Math.min(1.9,S.w/If):S.w);bar(500,110,230,14,spd/1.9,'Motor speed',C.g,Math.round(spd*100)+'%');
+ bar(500,160,230,14,Rs/1.25,'Starting resistance',C.accent,k?Rs.toFixed(2)+' R':'-');
+ let m=!on?'Supply OFF: handle returns to OFF':S.ol?'Overload: N.V.C. shorted, handle released':S.pos>=.999?(q.hold?'Held in RUN by the magnet':'Magnet cannot hold: spring pulls handle back'):S.pos<.2?'Move the handle from OFF':'Cutting out resistance: wait for speed';
+ txt(m,700,230,{b:1,z:15,c:S.pos>=.999&&q.hold?C.g:(!on||S.ol)?C.R:C.fg});
+}
+scenes.push({g:'D.C. motor starters',tab:'3-point starter',title:'3-point (L, A, F) starter for a D.C. shunt motor',
+notes:['At start there is no back e.m.f., so the armature current would be V divided by a very small Ra. The starting resistance Rs in series limits it.','Move the handle stud by stud. Rs is cut out gradually as the speed and back e.m.f. rise. The field gets full supply from the first stud, through the brass arc.','At the last stud the soft iron piece (S.I.P.) on the handle is held by the N.V.C. electromagnet. The N.V.C. coil is in series with the shunt field.','Supply failure: the N.V.C. loses its magnetism and the spring throws the handle to OFF. The motor cannot restart directly when power returns.','Overload: the O.L.C. attracts its strip, shorts the N.V.C. coil, and the handle returns to OFF.','Drawback: with the field regulator set to high resistance, the field current (and N.V.C. current) falls and the handle is released. Try it.'],
+init:dcInit,ui(){dcUI(true)},draw(dt){dcDraw(dt,'3pt')}});
+
+scenes.push({g:'D.C. motor starters',tab:'Block diagram',title:'Block diagram of a 3-point starter with F.R., ammeter, voltmeter and I.C.D.P. switch',
+notes:['Supply goes through the I.C.D.P. switch (with fuses) to the starter terminals L, A and F.','The ammeter is in series and reads the line current. The voltmeter is across the supply and reads supply voltage.','Terminal A feeds the armature through the starting resistance. Terminal F feeds the shunt field through the field regulator (F.R.).','Raise the field regulator resistance: field current falls and speed rises. Lower it and speed falls.'],
+init:dcInit,ui(){dcUI(true)},
+draw(dt){const q=dcStep(dt,'3pt'),on=S.on,{k,Rs,If,Il,Ia,fm}=q,red=C.R,neu=C.neu,fa=Ia>0?.3+Math.min(1.2,Ia):0;
+ wire([[40,250],[40,60],[420,60],[420,130]],red,fm);wire([[860,500],[40,500],[40,310]],neu,fm);box(22,250,36,60,C.panel,C.fg,3);txt('+',40,266,{b:1,c:red,z:20});txt('-',40,296,{b:1,z:20});txt('D.C.',64,322,{z:12,a:'left'});txt('supply',64,337,{z:12,a:'left'});
+ swh(80,60,60,on);swh(80,500,60,on);box(165,50,34,20,C.panel,C.fg);box(165,490,34,20,C.panel,C.fg);txt('I.C.D.P. switch + fuses',150,32,{b:1,z:13});
+ jn(260,60);wire([[260,60],[260,500]],red,on?.25:0);gauge(260,280,22,'V',C.fg);jn(260,500);txt('220 V',296,280,{b:1,z:14,a:'left'});
+ gauge(330,60,20,'A',C.fg);txt((Ia+If).toFixed(1)+' A',330,92,{z:13,b:1});
+ box(400,130,180,200,C.panel,C.fg,3);txt('STARTER',490,150,{b:1});jn(420,130);txt('L',410,118,{b:1});
+ wire([[420,130],[420,190],[580,190],[820,190],[820,185]],red,fa);zig(460,190,540,190,4,8);txt('Rs',500,172,{z:13,b:1});txt('(cut out by handle)',500,218,{z:12,c:C.muted});
+ wire([[420,190],[420,300],[580,300],[600,300],[600,400],[620,400]],red,If>0?.6:0);box(425,244,40,22,C.panel,C.fg);txt('NVC',445,255,{z:11,b:1});jn(580,190);txt('A',592,178,{b:1});jn(580,300);txt('F',592,288,{b:1});
+ zig(620,400,700,400,4,8);txt('F.R.',660,380,{b:1,z:13});const fx=lerp(622,698,S.fr);line([[fx,370],[fx,396]],C.accent,3);txt('slider',fx,362,{z:11,c:C.accent});
+ wire([[700,400],[780,400],[860,400],[860,500]],red,If>0?.6:0);coil(700,400,780,400,4,7);
+ motor(820,230,45,S.a,'',S.w>.02);wire([[820,275],[820,500]],neu,fa);jn(820,500);txt('Armature',820,300,{z:13,b:1});txt('Shunt field',740,425,{z:13,b:1});
+ bar(290,380,230,14,Ia/(Il*20),'Armature current',Ia/Il>8?C.R:C.accent,(Ia/Il).toFixed(1)+'x full load');txt(S.pos<.2?'Handle: OFF':S.pos>=.999?'Handle: RUN':'Handle: stud '+k,470,250,{a:'left',z:13,b:1});
+ const spd=If>0?Math.min(1.9,S.w/If):S.w;bar(290,440,230,14,spd/1.9,'Motor speed',C.g,Math.round(spd*100)+'%');
+ txt(S.pos<.2?'Move the starter handle':S.pos>=.999?(q.hold?'Running':'Handle released'):'Starting resistance being cut out',440,476,{b:1})}});
+
+scenes.push({g:'D.C. motor starters',tab:'4-point starter',title:'4-point starter for a D.C. compound motor',
+notes:['The 4 points are L, A, F and an extra point L1 for the N.V.C. coil. The N.V.C. coil is connected directly across the supply with its own resistor R, not through the field winding.','Its current stays the same whatever the field regulator setting, so the handle is held even when the field current is very small.','The field regulator can therefore be used for high speed control without the handle falling back.','The O.L.C. still protects against overload by shorting the N.V.C. coil. Compare with the 3-point starter by pushing the field regulator to maximum resistance.'],
+init:dcInit,ui(){dcUI(true)},draw(dt){dcDraw(dt,'4pt')}});
+
+scenes.push({g:'D.C. motor starters',tab:'N.L.R. series starter',title:'Starter with no-load release coil for a D.C. series motor',
+notes:['A series motor must never run with no load: its speed rises dangerously because the field becomes weak.','The no-load release (N.L.R.) coil is in series with the armature and carries the load current.','Move the handle to RUN with a normal load: the N.L.R. magnet holds the soft iron piece.','Reduce the load towards zero: the current falls below the holding value, the magnet lets go and the spring returns the handle to OFF before the motor can race.'],
+init:dcInit,ui(){dcUI(false)},draw(dt){dcDraw(dt,'nlr')}});
+function mech(dt,tgt,c){const n=Math.max(1,Math.ceil(dt/.005));for(let i=0;i<n;i++){const h=dt/n;S.v+=(70*(tgt-S.th)-c*S.v)*h;S.th+=S.v*h}}
+function spiral(a,b,r0=6,r1=20){const p=[];for(let i=0;i<=60;i++){const u=i/60;p.push(pt(a,b,lerp(r0,r1,u),u*TAU*3))}line(p,C.muted,2)}
+function cs(a,b,s,r=9){circ(a,b,r,C.panel,C.fg,2);if(s>0)circ(a,b,3.5,C.fg);else if(s<0){line([[a-5,b-5],[a+5,b+5]],C.fg,2);line([[a-5,b+5],[a+5,b-5]],C.fg,2)}}
+function scaleArc(O,R,a0,a1,map,lab=i=>i%2==0){x.beginPath();x.arc(O[0],O[1],R,a0*D,a1*D,a1<a0);x.strokeStyle=C.fg;x.lineWidth=3;x.stroke();for(let i=0;i<=10;i++){const g=lerp(a0,a1,map(i/10))*D,m=i%2==0;line([pt(O[0],O[1],R,g),pt(O[0],O[1],R-(m?14:8),g)],C.fg,m?3:2);if(lab(i))txt(i,...pt(O[0],O[1],R+16,g),{z:13,b:1})}}
+function fsign(){return S.ac?Math.sign(Math.sin(T*7)):1}
+
+scenes.push({g:'Meters',tab:'Ammeter, voltmeter, wattmeter, energy meter',title:'Connections of ammeter, voltmeter, wattmeter and energy meter in a single-phase circuit',
+notes:['Ammeter: connected in series, so the full load current passes through it.','Voltmeter: connected in parallel (across the supply or load).','Wattmeter: its current coil (CC, also marked M-L) is in series and its pressure coil (PP or CV) is in parallel.','Energy meter: the same rule. Current coil in series with the load, pressure coil across the supply. The meter adds up power over time and shows kWh.','Red is the phase wire and black is neutral. The dots show the load current going out on the phase and returning on the neutral.'],
+init(){S={on:true,load:.5,pf:0,kwh:12.345,a:0}},
+ui(){toggle('Switch ON','on');slider('Load','load',0,1,.05,v=>Math.round(v*2000*1)+' W');choose('pf',['Resistive load (pf 1)','Inductive load (pf 0.8)'])},
+draw(dt){const pf=S.pf?.8:1,P=S.on?S.load*2000:0,I=P/(230*pf),on=S.on?1:0,Fl=P>20?.3+Math.min(1.2,S.load*1.2):0,pc=on?.35:0;
+ S.kwh+=P/1000*dt/60;S.a+=dt*P/2000*9;
+ wire([[60,258],[60,130],[840,130]],C.R,Fl);wire([[840,430],[60,430],[60,302]],C.neu,Fl);
+ circ(60,280,22,C.panel,C.fg,3);txt('~',60,278,{z:26,b:1});txt('230 V',90,300,{z:13,a:'left'});txt('50 Hz',90,318,{z:13,a:'left'});
+ swh(100,130,60,S.on);swh(100,430,60,S.on);box(185,120,30,20,C.panel,C.fg);box(185,420,30,20,C.panel,C.fg);txt('I.C.D.P. switch',130,98,{b:1,z:13});txt('and fuses',130,114,{b:1,z:13});
+ cover(240,130,280,130);gauge(260,130,22,'A');txt('Ammeter',260,176,{b:1,z:13});txt('in series',260,192,{z:12,c:C.muted});txt(I.toFixed(1)+' A',260,208,{b:1,c:C.accent});
+ circ(370,130,30,C.panel,C.fg,3);txt('W',370,122,{b:1,z:20});txt('CC',370,142,{z:12,b:1,c:C.R});txt('Wattmeter',370,176,{b:1,z:13});txt(Math.round(P)+' W',370,208,{b:1,c:C.accent});
+ box(450,102,100,56,C.panel,C.fg,3);txt('Energy meter',500,114,{b:1,z:12});txt('CC',470,142,{z:12,b:1,c:C.R});circ(525,138,12,C.panel,C.fg,2);line([[525,138],pt(525,138,11,S.a)],C.accent,3);txt('kWh '+S.kwh.toFixed(3),500,176,{b:1,z:13,c:C.accent});
+ [[640,'V'],[710,'W'],[775,'E']].forEach(([bx,l])=>{wire([[bx,130],[bx,215]],C.R,pc);wire([[bx,345],[bx,430]],C.neu,pc);jn(bx,130);jn(bx,430)});
+ gauge(640,280,22,'V');txt('230 V',610,308,{b:1,c:C.accent,a:'right'});txt('Voltmeter',610,270,{b:1,z:13,a:'right'});txt('in parallel',610,288,{z:12,c:C.muted,a:'right'});wire([[640,215],[640,258]],C.R,pc,{nl:1});wire([[640,302],[640,345]],C.neu,pc,{nl:1});
+ [[710,'W-PC'],[775,'EM-PC']].forEach(([bx,l])=>{coil(bx,225,bx,335,6,9);txt(l,bx+12,280,{z:12,b:1,a:'left'})});
+ txt('Pressure coils (parallel)',742,456,{z:12,b:1});wire([[840,130],[840,215]],C.R,Fl);wire([[840,345],[840,430]],C.neu,Fl);jn(840,130);jn(840,430);zig(840,215,840,345,6,10);txt('Load',875,280,{b:1,z:14});
+ txt(!S.on?'Switch is OFF':'Series: A, CC of W and EM.  Parallel: V and both pressure coils.',480,490,{b:1,z:15});txt('1 second here = 1 minute of real time for the kWh reading',480,514,{z:13,c:C.muted})}});
+
+scenes.push({g:'Meters',tab:'Energy meter (inside)',title:'Single-phase A.C. energy meter with internal details',
+notes:['Series magnet: its coil carries the load current. Shunt magnet: its coil (the pressure coil) is across the supply. Their fluxes are out of phase in space and time.','The two fluxes make a moving field that induces eddy currents in the aluminium disc. The disc turns, with driving torque proportional to V x I x cos(phi), which is the power.','Brake (permanent) magnet: eddy currents induced by the turning disc give a braking torque proportional to speed.','Driving torque equals braking torque, so the speed is proportional to power. Turns of the disc, counted by the register through the spindle and gears, are proportional to energy (kWh).'],
+init(){S={load:.5,pf:0,kwh:0,a:0}},
+ui(){slider('Load','load',0,1,.05,v=>Math.round(v*100)+'%');choose('pf',['Resistive (pf 1)','Inductive (pf 0.5)'])},
+draw(dt){const pf=S.pf?.5:1,P=S.load*pf,Fl=S.load>.02?.3+Math.min(1.2,S.load*1.2):0;S.a+=dt*P*7;S.kwh+=P*dt*.03;
+ const c=[420,300],ph=Math.abs(Math.sin(T*4)),ph2=Math.abs(Math.cos(T*4));
+ circ(c[0],c[1],100,C.line,C.fg,4);for(let i=0;i<12;i++)line([pt(c[0],c[1],88,i*TAU/12+S.a),pt(c[0],c[1],97,i*TAU/12+S.a)],C.muted,2);circ(...pt(c[0],c[1],74,S.a),8,C.accent);circ(c[0],c[1],8,C.fg);
+ box(280,262,64,76,C.panel,C.R,4);x.globalAlpha=.15+.85*ph;box(287,268,50,64,C.R);x.globalAlpha=1;coil(272,250,272,350,5,10,C.R);txt('Series magnet',250,222,{b:1,z:13,c:C.R});txt('(current coil)',250,238,{z:12,c:C.R});
+ box(496,262,64,76,C.panel,C.B,4);x.globalAlpha=.15+.85*ph2;box(503,268,50,64,C.B);x.globalAlpha=1;coil(568,250,568,350,5,10,C.B);txt('Shunt magnet',590,222,{b:1,z:13,c:C.B});txt('(pressure coil)',590,238,{z:12,c:C.B});
+ box(385,372,70,44,C.panel,C.fg,4);box(385,372,35,44,C.R);box(420,372,35,44,C.B);txt('N',402,394,{b:1,c:'#fff'});txt('S',438,394,{b:1,c:'#fff'});txt('Brake magnet',420,438,{b:1,z:13});
+ txt('Aluminium disc',410,186,{b:1,z:14,a:'right'});txt('Spindle',432,318,{z:12,a:'left'});
+ line([[420,300],[420,150],[540,150]],C.muted,2,[5,5]);box(540,125,160,50,C.panel,C.fg,3);txt('Register',620,112,{b:1,z:13});txt(S.kwh.toFixed(2)+' kWh',620,150,{b:1,c:C.accent,z:18});txt('worm gear drives counter',620,192,{z:12,c:C.muted});
+ wire([[640,260],[900,260]],C.R,Fl);wire([[900,440],[640,440]],C.neu,Fl);txt('Supply',630,350,{z:13,a:'right'});coil(660,260,760,260,5,9,C.R);txt('Current coil',710,236,{z:12,b:1,c:C.R});
+ wire([[830,260],[830,300]],C.R,.35);wire([[830,400],[830,440]],C.neu,.35);coil(830,300,830,400,5,9,C.B);txt('Pressure coil',812,350,{z:12,b:1,c:C.B,a:'right'});jn(830,260);jn(830,440);
+ wire([[890,260],[890,320]],C.R,Fl);wire([[890,380],[890,440]],C.neu,Fl);zig(890,320,890,380,4,8);jn(890,260);jn(890,440);txt('Load',912,350,{z:12,a:'left'});
+ txt('Driving torque = braking torque, so speed is proportional to power',560,505,{b:1,z:14})}});
+
+scenes.push({g:'Meters',tab:'Moving iron: attraction',title:'Moving iron attraction type meter (ammeter or voltmeter)',
+notes:['Current in the coil magnetises the iron piece. The coil pulls the iron into itself, whichever way the current flows.','The iron piece is on a spindle with the pointer. The control spring (controlling system) opposes the pull, so the pointer stops where the two torques are equal.','Deflection depends on I squared. That is why the scale is crowded at the low end and open at the high end.','Because the force does not depend on current direction, the meter works on both D.C. and A.C. On A.C. it reads the r.m.s. value. Try the A.C. button.','Air friction damping: a vane moves in a closed chamber and stops the pointer from swinging. Switch it off to see the pointer oscillate.'],
+init(){S={I:5,ac:false,damp:true,th:0,v:0}},
+ui(){slider('Current','I',0,10,.1,v=>v.toFixed(1)+' A');toggle('A.C. supply','ac');toggle('Air damping','damp')},
+draw(dt){mech(dt,Math.pow(S.I/10,2),S.damp?14:1.2);S.th=cl(S.th,-.05,1.25);const O=[560,350],al=(165+50*S.th)*D,Tp=pt(O[0],O[1],130,al),pa=al+Math.PI,s=S.I>.05?fsign():0,fl=S.I>.05?(S.ac?Math.sin(T*7)*1.3:1.2):0;
+ wire([[150,450],[150,265],[250,265]],C.R,fl);wire([[250,325],[200,325],[200,450]],C.neu,fl);txt(S.ac?'~':'+',150,468,{b:1,c:C.R,z:20});txt(S.ac?'~':'-',200,468,{b:1,z:20});
+ box(250,225,220,130,C.panel,C.fg,3);for(let i=0;i<8;i++){cs(272+i*25,241,-s);cs(272+i*25,339,s)}txt('Coil (bobbin)',360,205,{b:1,z:13});txt('current in / out',360,291,{z:12,c:C.muted});
+ line([O,Tp],C.muted,6);x.save();x.translate(Tp[0],Tp[1]);x.rotate(al);box(-24,-8,48,16,C.cu,C.fg,2);if(s){box(-24,-8,24,16,s>0?C.R:C.B);box(0,-8,24,16,s>0?C.B:C.R)}x.restore();txt('Moving iron',Tp[0]-8,Tp[1]+26,{b:1,z:13});
+ x.beginPath();x.arc(O[0],O[1],95,65*D,155*D);x.arc(O[0],O[1],55,155*D,65*D,true);x.closePath();x.strokeStyle=C.fg;x.lineWidth=2.5;x.stroke();line([pt(O[0],O[1],58,al-80*D),pt(O[0],O[1],92,al-80*D)],C.accent,6);txt('Air friction damping',O[0]-30,O[1]+120,{b:1,z:13});
+ spiral(O[0],O[1]);scaleArc(O,215,-15,35,u=>u*u,i=>[0,4,6,8,10].includes(i));line([O,pt(O[0],O[1],205,pa)],C.R,4);circ(O[0],O[1],8,C.fg);txt('Pointer',...pt(O[0],O[1],150,pa+.14),{z:13,b:1,c:C.R});txt('Spindle and control spring',O[0]+30,O[1]+34,{a:'left',z:12,b:1});
+ txt('Scale: squares near 0 are crowded',700,505,{z:13,c:C.muted});txt('Reading '+S.I.toFixed(1)+' A'+(S.ac?' (r.m.s.)':''),380,430,{b:1,z:18,c:C.accent});txt(S.ac?'A.C.: polarity flips, pull stays the same':'D.C.',380,460,{z:14})}});
+
+scenes.push({g:'Meters',tab:'Moving iron: repulsion',title:'Moving iron repulsion type meter (ammeter or voltmeter)',
+notes:['Inside the coil there are two iron vanes: one fixed, one fixed to the spindle (moving).','Current in the coil magnetises both vanes the same way, so like poles face each other and the vanes repel.','The moving vane turns the spindle and the pointer against the control spring. Deflection depends on I squared, so the scale is crowded at the start.','If the current reverses, both vanes reverse together, so they still repel. That is why it works on A.C. as well as D.C.'],
+init(){S={I:5,ac:false,damp:true,th:0,v:0}},
+ui(){slider('Current','I',0,10,.1,v=>v.toFixed(1)+' A');toggle('A.C. supply','ac');btn('Reverse current',()=>{S.rev=!S.rev;S.rv=S.rev});toggle('Air damping','damp')},
+draw(dt){mech(dt,Math.pow(S.I/10,2),S.damp?14:1.2);S.th=cl(S.th,-.05,1.25);const O=[430,262],al=(180-35*S.th)*D,s=S.I>.05?fsign()*(S.rev?-1:1):0,fl=S.I>.05?s*(S.ac?Math.abs(Math.sin(T*7))*1.3:1.2)*(S.ac?Math.sign(Math.sin(T*7)):1):0;
+ wire([[150,450],[150,200],[230,200]],C.R,S.I>.05?(S.ac?Math.sin(T*7)*1.3:(S.rev?-1.2:1.2)):0);wire([[230,290],[190,290],[190,450]],C.neu,S.I>.05?(S.ac?Math.sin(T*7)*1.3:(S.rev?-1.2:1.2)):0);txt(S.ac?'~':S.rev?'-':'+',150,468,{b:1,z:20,c:S.rev?C.neu:C.R});txt(S.ac?'~':S.rev?'+':'-',190,468,{b:1,z:20,c:S.rev?C.R:C.neu});
+ box(230,160,200,170,C.panel,C.fg,3);for(let i=0;i<7;i++){cs(252+i*27,176,-s);cs(252+i*27,314,s)}txt('Coil',330,142,{b:1,z:13});
+ const pc=s>0?C.R:C.B,pc2=s>0?C.B:C.R;
+ box(255,205,170,14,C.cu,C.fg,2);if(s){box(255,205,40,14,pc);box(385,205,40,14,pc2)}txt('1 Fixed iron',250,232,{a:'left',z:12,b:1});
+ const tp=pt(O[0],O[1],150,al);line([O,tp],C.cu,12);if(s){line([pt(O[0],O[1],150,al),pt(O[0],O[1],110,al)],pc,12);line([pt(O[0],O[1],40,al),O],pc2,12)}line([[300,352],[(tp[0]+O[0])/2,(tp[1]+O[1])/2]],C.muted,1.5);txt('2 Moving iron',300,366,{z:12,b:1});
+ if(s){arrow(300,236,300,268+80*S.th,C.accent,3);txt('repel',330,262,{z:13,b:1,c:C.accent,a:'left'})}
+ spiral(O[0],O[1],5,16);scaleArc(O,215,0,-35,u=>u*u,i=>[0,4,6,8,10].includes(i));line([O,pt(O[0],O[1],205,-35*S.th*D)],C.R,4);circ(O[0],O[1],8,C.fg);txt('Pointer',O[0]+120,O[1]-26,{b:1,z:13,c:C.R});txt('Spindle and control spring',O[0]+60,O[1]+12,{a:'left',z:12,b:1});
+ x.beginPath();x.arc(O[0],O[1],95,40*D,100*D);x.arc(O[0],O[1],50,100*D,40*D,true);x.closePath();x.strokeStyle=C.fg;x.lineWidth=2.5;x.stroke();line([pt(O[0],O[1],54,(70-35*S.th)*D),pt(O[0],O[1],90,(70-35*S.th)*D)],C.accent,6);txt('Air friction damping',O[0]+40,O[1]+130,{b:1,z:13});
+ txt('Reading '+S.I.toFixed(1)+' A'+(S.ac?' (r.m.s.)':''),330,420,{b:1,z:18,c:C.accent});txt(S.ac?'A.C.: both vanes flip together, still repel':S.rev?'Current reversed: both vanes flip, still repel':'D.C.',330,450,{z:14})}});
+
+scenes.push({g:'Meters',tab:'PMMC instrument',title:'Permanent magnet moving coil (PMMC) instrument',
+notes:['A permanent magnet gives a strong, steady field in the air gap. The moving coil is wound on an aluminium former and turns in the gap around a soft iron core.','Current in the coil gives a force on each side (Fleming left hand rule). The two forces are opposite, so they make a torque on the coil: torque = B x I x L x N x width.','The control springs oppose the torque and also lead the current in. The pointer stops where spring torque equals deflecting torque. Deflection is proportional to current, so the scale is even.','Eddy currents in the aluminium former give damping.','Reverse the polarity and the pointer deflects backwards. On A.C. the torque reverses every half cycle, so the pointer only trembles near zero. PMMC reads D.C. only.'],
+init(){S={I:.6,ac:false,rev:false,th:0,v:0}},
+ui(){slider('Current (fraction of full scale)','I',0,1,.01,v=>Math.round(v*100)+'%');btn('Reverse polarity',()=>S.rev=!S.rev);toggle('A.C. supply','ac')},
+draw(dt){const sg=S.ac?Math.sign(Math.sin(T*9)):(S.rev?-1:1),n=Math.max(1,Math.ceil(dt/.005));for(let i=0;i<n;i++){const h=dt/n,f=S.ac?S.I*Math.sin(T*30):S.I*(S.rev?-1:1);S.v+=(70*(f-S.th)-14*S.v)*h;S.th+=S.v*h;if(S.th<-.12){S.th=-.12;S.v=0}if(S.th>1.1){S.th=1.1;S.v=0}}
+ const c=[400,290],ph=S.th*45*D,I=S.I>.02;
+ line([[335,345],[262,345],[262,470],[538,470],[538,345],[465,345]],C.muted,30);
+ x.beginPath();x.arc(c[0],c[1],98,135*D,225*D);x.strokeStyle=C.R;x.lineWidth=22;x.stroke();x.beginPath();x.arc(c[0],c[1],98,-45*D,45*D);x.strokeStyle=C.B;x.lineWidth=22;x.stroke();
+ txt('N',c[0]-126,c[1],{b:1,z:22,c:'#fff'});txt('S',c[0]+126,c[1],{b:1,z:22,c:'#fff'});txt('Permanent magnet',400,495,{b:1});
+ circ(c[0],c[1],38,C.line,C.fg,2);txt('Soft iron core',c[0],c[1]+52,{z:12,c:C.muted});
+ for(const gg of [-.5,0,.5]){arrow(...pt(c[0],c[1],104,Math.PI+gg),...pt(c[0],c[1],80,Math.PI+gg),C.muted,2);arrow(...pt(c[0],c[1],78,gg),...pt(c[0],c[1],102,gg),C.muted,2)}
+ const L=pt(c[0],c[1],62,Math.PI+ph),R=pt(c[0],c[1],62,ph);line([L,R],C.cu,5);cs(L[0],L[1],I?sg:0,11);cs(R[0],R[1],I?-sg:0,11);
+ if(I){const F=45*S.I*sg;arrow(L[0],L[1]-14*Math.sign(F||1),L[0],L[1]-14*Math.sign(F||1)-F,C.accent,4);arrow(R[0],R[1]+14*Math.sign(F||1),R[0],R[1]+14*Math.sign(F||1)+F,C.accent,4);txt('F',L[0]-22,L[1]-F/2,{b:1,c:C.accent});txt('F',R[0]+22,R[1]+F/2,{b:1,c:C.accent})}
+ txt('Left: out of page, right: into page',400,418,{b:1,z:12});
+ const pa=(-112*D)+ph;line([c,pt(c[0],c[1],185,pa)],C.R,4);circ(c[0],c[1],7,C.fg);
+ scaleArc(c,200,-112,-67,u=>u);txt('Pointer',...pt(c[0],c[1],140,pa-.16),{z:12,b:1,c:C.R});
+ const dir=(S.ac?Math.sin(T*9):(S.rev?-1:1))*1.2*(S.I>.02?1:0);
+ wire([[780,440],[900,440],[900,220],[660,220],[660,440],[740,440]],C.R,dir);
+ box(752,205,56,30,C.panel);circ(780,220,24,C.panel,C.fg,3);txt('PMMC',780,220,{b:1,z:12});
+ txt(S.ac?'~':S.rev?'-':'+',822,198,{b:1,z:16,c:S.rev?C.neu:C.R});txt(S.ac?'~':S.rev?'+':'-',738,198,{b:1,z:16,c:S.rev?C.R:C.neu});
+ box(740,425,80,30,C.panel);line([[752,436],[752,444]],C.fg,3);line([[765,430],[765,450]],C.fg,3);line([[790,436],[790,444]],C.fg,3);line([[803,430],[803,450]],C.fg,3);
+ txt(S.ac?'~':S.rev?'+':'-',728,418,{b:1,c:S.rev?C.R:C.neu});txt(S.ac?'~':S.rev?'-':'+',830,418,{b:1,c:S.rev?C.neu:C.R});
+ txt(S.ac?'A.C.: pointer only trembles near zero':S.rev?'Reversed: pointer pushes against the stop':'Deflection is proportional to current',780,490,{b:1,z:14})}});
+const groups=[...new Set(scenes.map(s=>s.g))];
+groups.forEach(g=>{const d=document.createElement('div');d.className='grp';const l=document.createElement('b');l.textContent=g;d.append(l);scenes.forEach((s,i)=>{if(s.g==g){const b=document.createElement('button');b.textContent=s.tab;b.dataset.i=i;b.onclick=()=>go(i);d.append(b)}});$('tabs').append(d)});
+function build(){$('ctl').innerHTML='';scenes[cur].ui()}
+function go(i){cur=cl(i,0,scenes.length-1);const s=scenes[cur];H={};s.init();build();$('title').textContent=(cur+1)+'. '+s.title;cv.setAttribute('aria-label',s.title);document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i==cur));$('notes').innerHTML='<ul>'+s.notes.map(n=>'<li>'+n+'</li>').join('')+'</ul>';$('prev').disabled=!cur;$('next').disabled=cur==scenes.length-1;if(location.hash!=='#s'+cur)history.replaceState(null,'','#s'+cur)}
+const setPause=()=>{paused=!paused;$('pause').textContent=paused?'Play':'Pause'};
+$('pause').onclick=setPause;$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;if(e.key=='ArrowRight')go(cur+1);if(e.key=='ArrowLeft')go(cur-1);if(e.key==' '&&e.target.tagName!='BUTTON'){e.preventDefault();setPause()}});
+addEventListener('hashchange',()=>{const m=/^#s(\d+)$/.exec(location.hash);if(m&&+m[1]!=cur)go(+m[1])});
+let last=performance.now();
+function frame(now){const dt=paused?0:Math.min(.05,Math.max(0,(now-last)/1000))*$('spd').value;last=now;T+=dt;col();
+ const w=Math.round(cv.clientWidth*devicePixelRatio);if(cv.width!=w){cv.width=w;cv.height=Math.round(w*540/960)}
+ x.setTransform(cv.width/960,0,0,cv.width/960,0,0);x.clearRect(0,0,960,540);scenes[cur].draw(dt);requestAnimationFrame(frame)}
+{const m=/^#s(\d+)$/.exec(location.hash);go(m?+m[1]:0)}requestAnimationFrame(frame);
+</script>
+
+</body>
+</html>

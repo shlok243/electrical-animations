@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Nine animated steps explaining the synchronous motor: rotating field, construction, starting, hunting, V-curves, applications.">
+<title>Synchronous motor, animated</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+/* layout: lesson tabs, one large stage with controls under it, key points below */
+:root{--bg:#f4f6f8;--panel:#fff;--fg:#17212b;--muted:#5a6876;--line:#cdd5dd;--accent:#a85d00;--n:#c62f35;--s:#1f63c4;--y:#a37a00;--g:#1d8a52;--copper:#b4632a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161d;--panel:#18212b;--fg:#e8eef4;--muted:#9aabbb;--line:#33414f;--accent:#ffb347;--n:#ff6b70;--s:#6aa8ff;--y:#f0cc4a;--g:#52cf8d;--copper:#e8955a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161d;--panel:#18212b;--fg:#e8eef4;--muted:#9aabbb;--line:#33414f;--accent:#ffb347;--n:#ff6b70;--s:#6aa8ff;--y:#f0cc4a;--g:#52cf8d;--copper:#e8955a;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
+h1,h2{font-family:'Space Grotesk',system-ui,sans-serif;text-wrap:balance;margin:0}
+h1{font-size:1.7rem}h2{font-size:1.25rem;margin:14px 0 8px}
+nav,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+nav{margin-top:10px}
+button{font:600 14px Inter,system-ui,sans-serif;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+canvas{display:block;width:100%;min-width:640px;aspect-ratio:960/540}
+.row{margin-top:10px}
+label{display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px}
+input[type=range]{width:200px;accent-color:var(--accent)}
+ul{padding-left:20px;margin:8px 0;max-width:75ch}li{margin-bottom:5px}
+.wrap{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;min-width:480px}td,th{border:1px solid var(--line);padding:7px 10px;text-align:left;background:var(--panel)}
+.note{color:var(--muted);font-size:14px;max-width:75ch}
+body{margin:0}
+.back{display:inline-block;margin-bottom:6px;font-size:14px;font-weight:600;color:var(--accent);text-decoration:none}
+.back:hover,.back:focus-visible{text-decoration:underline}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">&larr; All animations</a>
+<h1>Synchronous motor</h1>
+<nav id="tabs" aria-label="Lesson steps"></nav>
+<h2 id="title"></h2>
+<div class="stage"><canvas id="c" role="img"></canvas></div>
+<div class="row" id="ctl"></div>
+<div class="row">
+<button id="prev">◀ Previous</button><button id="next">Next ▶</button><button id="pause">Pause</button>
+<label>Animation speed <input id="spd" type="range" min="0.2" max="2" step="0.1" value="1"></label>
+</div>
+<div id="notes"></div>
+<p class="note">Use the left and right arrow keys to change steps and the space bar to pause. Rotation is shown in slow motion. Red is a north pole and blue is a south pole.</p>
+</main>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),$=i=>document.getElementById(i),TAU=Math.PI*2;
+let C={},S={},t=0,cur=0,paused=false;
+const col=()=>{const s=getComputedStyle(document.documentElement);for(const k of ['panel','fg','muted','line','accent','n','s','y','g','copper'])C[k]=s.getPropertyValue('--'+k).trim()};
+function txt(s,a,b,o={}){x.fillStyle=o.c||C.fg;x.font=(o.b?'600 ':'')+(o.z||18)+'px Inter,system-ui,sans-serif';x.textAlign=o.a||'center';x.textBaseline='middle';x.fillText(s,a,b)}
+function line(p,c,w=2,dash){x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.strokeStyle=c;x.lineWidth=w;x.setLineDash(dash||[]);x.stroke();x.setLineDash([])}
+function circ(a,b,r,f,s,w=2){x.beginPath();x.arc(a,b,r,0,TAU);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.lineWidth=w;x.stroke()}}
+function box(a,b,w,h,f,s,lw=2){x.beginPath();x.roundRect(a,b,w,h,6);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.lineWidth=lw;x.stroke()}}
+function arrow(a,b,c2,d,c,w=4){const g=Math.atan2(d-b,c2-a);line([[a,b],[c2,d]],c,w);x.beginPath();x.moveTo(c2+6*Math.cos(g),d+6*Math.sin(g));x.lineTo(c2-10*Math.cos(g-.55),d-10*Math.sin(g-.55));x.lineTo(c2-10*Math.cos(g+.55),d-10*Math.sin(g+.55));x.fillStyle=c;x.fill()}
+const pt=(a,b,r,g)=>[a+r*Math.cos(g),b+r*Math.sin(g)];
+function pole(a,b,n,r=19){circ(a,b,r,n?C.n:C.s);txt(n?'N':'S',a,b+1,{c:C.panel,b:1,z:r})}
+/* stator ring with its two rotating poles at angle th */
+function stator(a,b,R,th,label=true){circ(a,b,R,null,C.line,34);for(let i=0;i<12;i++)circ(...pt(a,b,R-15,i*TAU/12+.26),7,C.copper);if(label){pole(...pt(a,b,R+2,th),true);pole(...pt(a,b,R+2,th+Math.PI),false)}}
+/* two-pole salient rotor, north end at angle th */
+function rotor(a,b,L,th,mag=true){x.save();x.translate(a,b);x.rotate(th);box(-L,-L*.28,L,L*.56,mag?C.s:C.line);box(0,-L*.28,L,L*.56,mag?C.n:C.line);x.restore();circ(a,b,10,C.fg);if(mag){txt('N',a+Math.cos(th)*L*.65,b+Math.sin(th)*L*.65,{c:C.panel,b:1});txt('S',a-Math.cos(th)*L*.65,b-Math.sin(th)*L*.65,{c:C.panel,b:1})}}
+function graph(a,b,w,h,xl,yl){line([[a,b],[a,b+h],[a+w,b+h]],C.muted);txt(xl,a+w/2,b+h+24,{c:C.muted,z:15});txt(yl,a,b-14,{c:C.muted,z:15,a:'left'})}
+
+/* controls */
+function btn(label,fn,on){const e=document.createElement('button');e.textContent=label;if(on!==undefined)e.setAttribute('aria-pressed',on);e.onclick=()=>fn(e);$('ctl').append(e);return e}
+function toggle(label,key){btn(label,e=>{S[key]=!S[key];e.setAttribute('aria-pressed',S[key])},!!S[key])}
+function choose(key,opts,after){const g=[];opts.forEach((o,i)=>g.push(btn(o,()=>{S[key]=i;g.forEach((e,j)=>e.setAttribute('aria-pressed',i==j));after&&after()},S[key]==i)))}
+function slider(label,key,min,max,step){const l=document.createElement('label');l.textContent=label;const i=document.createElement('input');Object.assign(i,{type:'range',min,max,step,value:S[key],id:'r_'+key});i.oninput=()=>S[key]=+i.value;l.append(i);$('ctl').append(l)}
+
+const scenes=[
+{tab:'Rotating field',title:'Three-phase supply makes a rotating magnetic field',
+notes:['The stator winding (star or delta) is fed with a 3-phase supply. It produces a flux of constant magnitude that rotates at synchronous speed.','Synchronous speed Ns = 120 f / P, where f is supply frequency and P is the number of poles.','A synchronous motor runs either at Ns or not at all. It is not self-starting, and it can work over a wide range of power factors.'],
+init(){S={f:50,P:0,a:0}},
+ui(){slider('Supply frequency (Hz)','f',25,60,5);choose('P',['2 poles','4 poles','6 poles'])},
+draw(dt){S.a+=dt*S.f/50*1.6/(S.P+1);const e=S.a*(S.P+1),a=S.a;
+ graph(60,100,380,300,'time','phase currents');line([[60,250],[440,250]],C.line,1);
+ [[C.n,'R',0],[C.y,'Y',TAU/3],[C.s,'B',2*TAU/3]].forEach(([c,n,ph],k)=>{const p=[];for(let i=0;i<=190;i++)p.push([60+i*2,250-120*Math.cos(e-(190-i)/190*2*TAU-ph)]);line(p,c,3);txt(n,455,250-120*Math.cos(e-ph),{c,b:1})});
+ stator(700,260,170,0,false);const n=(S.P+1)*2;for(let i=0;i<n;i++)pole(...pt(700,260,172,a+i*TAU/n),i%2==0);
+ for(let i=0;i<n;i++){const g=a+i*TAU/n;i%2?arrow(...pt(700,260,135,g),...pt(700,260,45,g),C.s):arrow(...pt(700,260,45,g),...pt(700,260,135,g),C.n)}
+ txt('Ns = 120 × '+S.f+' / '+n+' = '+Math.round(120*S.f/n)+' rpm',700,490,{b:1,z:24})}},
+
+{tab:'Construction',title:'Parts of a synchronous motor',
+notes:['Stator: stationary part made of silicon steel stampings with slots on the inner periphery. It carries a star or delta connected enamelled copper winding.','Rotor: cylindrical part with poles on its surface, also of silicon steel stampings. It is either salient pole or smooth cylindrical. The rotor winding is excited with DC.','Exciter: a small DC shunt generator, usually on the same shaft, that supplies DC to the rotor winding.','Slip rings (two, phosphor bronze, on the shaft) and two carbon brushes carry the DC into the rotating winding.'],
+init(){S={p:0,type:0,auto:true,k:0,a:0}},
+ui(){choose('p',['Stator','Stator winding','Rotor','Rotor winding','Exciter','Slip rings and brushes'],()=>S.auto=false);btn('Auto tour',()=>{S.auto=true;S.k=0});choose('type',['Salient pole','Smooth cylindrical'])},
+draw(dt){S.a+=dt*1.2;if(S.auto){S.k+=dt;const p=Math.floor(S.k/3)%6;if(p!=S.p){S.p=p;[...$('ctl').children].slice(0,6).forEach((e,j)=>e.setAttribute('aria-pressed',j==p))}}
+ const h=i=>S.p==i?C.accent:C.line,w=i=>S.p==i?6:2;
+ /* side view */
+ box(60,110,300,300,null,h(0),w(0));box(78,128,264,50,null,h(1),w(1));box(78,342,264,50,null,h(1),w(1));
+ for(let i=0;i<14;i++){line([[88+i*18,132],[98+i*18,174]],C.copper,4);line([[88+i*18,346],[98+i*18,388]],C.copper,4)}
+ line([[30,260],[800,260]],C.muted,14);box(100,198,220,124,C.panel,h(2),w(2));
+ for(let i=0;i<8;i++)line([[125+i*24,200+((S.a*40)%18)],[125+i*24,300+((S.a*40)%18)]],h(3),w(3)+2);
+ for(const a of [440,490]){box(a,215,26,90,C.copper,h(5),w(5));box(a+3,185,20,30,C.fg,h(5),w(5))}
+ box(620,190,150,140,C.panel,h(4),w(4));txt('Exciter',695,250,{b:1});txt('DC generator',695,276,{z:15,c:C.muted});
+ line([[620,200],[560,200],[560,150],[503,150],[503,185]],C.n,3);line([[620,320],[580,320],[580,130],[453,130],[453,185]],C.s,3);
+ line([[453,305],[453,345],[320,345],[320,300]],C.s,3);line([[503,305],[503,360],[300,360],[300,322]],C.n,3);
+ for(let i=0;i<4;i++){const u=(S.a*.5+i/4)%1;circ(620-u*60,200,5,C.accent)}
+ /* end view */
+ const cx=850,cy=440;circ(cx,cy,78,null,h(0),10);
+ if(!S.type){x.save();x.translate(cx,cy);x.rotate(S.a);box(-52,-18,104,36,C.line);box(-62,-30,14,60,C.line);box(48,-30,14,60,C.line);box(-30,-24,12,48,C.copper);box(18,-24,12,48,C.copper);x.restore()}
+ else{circ(cx,cy,55,C.line);for(let i=0;i<10;i++){const g=S.a+[-.9,-.6,-.3,.3,.6][i%5]+(i<5?Math.PI/2:-Math.PI/2);circ(...pt(cx,cy,44,g),6,C.copper)}}
+ txt('End view: '+(S.type?'cylindrical':'salient pole')+' rotor',cx,345,{z:15});
+ const names=['Stator: slotted silicon steel stampings','Stator winding: 3-phase copper winding in the slots','Rotor: carries the magnetic poles','Rotor (field) winding: excited by DC','Exciter: small DC shunt generator on the same shaft','Slip rings and carbon brushes: DC into the rotor'];
+ txt(names[S.p],400,60,{b:1,z:24,c:C.accent});txt('brushes',478,110,{z:15,c:C.muted});txt('slip rings',478,385,{z:15,c:C.muted});txt('shaft',60,290,{z:15,c:C.muted})}},
+
+{tab:'Not self-starting',title:'Why the motor cannot start by itself',
+notes:['DC from the exciter makes fixed N and S poles on the rotor. The stator poles rotate quickly.','Like poles repel, so the rotor is pushed one way. Half a cycle later unlike poles face each other and it is pulled the opposite way.','The rotor has large inertia and cannot respond to a torque that reverses so quickly. Average torque is zero and it stays still.','Try it: lower the field speed to almost zero and the rotor can follow. That is why the difficulty is the speed of the field.'],
+init(){S={w:6,fa:0,ra:Math.PI/2,v:0,h:[]}},
+ui(){slider('Speed of stator field','w',0.4,8,0.2);btn('Stop rotor',()=>{S.v=0})},
+draw(dt){const n=Math.ceil(dt/.004)||0;for(let i=0;i<n;i++){const d=dt/n;S.fa+=S.w*d;S.v+=(9*Math.sin(S.fa-S.ra)-.8*S.v)*d;S.ra+=S.v*d}
+ const T=Math.sin(S.fa-S.ra);if(dt){S.h.push(T);if(S.h.length>200)S.h.shift()}
+ stator(250,270,170,S.fa);rotor(250,270,105,S.ra+Math.PI);
+ const d=T>=0?1:-1;if(Math.abs(T)>.15){x.beginPath();x.arc(250,270,125,-1.9,-1.9+d*1.1*Math.abs(T),d<0);x.strokeStyle=C.accent;x.lineWidth=6;x.stroke();arrow(...pt(250,270,125,-1.9+d*1.1*Math.abs(T)),...pt(250,270,125,-1.9+d*(1.1*Math.abs(T)+.08)),C.accent,6)}
+ txt('Torque on rotor: '+(Math.abs(T)<.15?'almost zero':d>0?'clockwise':'anticlockwise'),250,500,{b:1});
+ graph(540,130,370,260,'time','torque (up = clockwise)');line([[540,260],[910,260]],C.line,1,[6,6]);line(S.h.map((v,i)=>[540+i*1.85,260-v*110]),C.accent,3);
+ const following=Math.abs(S.v-S.w)<.5;txt(following?'Field is slow: rotor follows it':'Field is too fast: rotor only shakes',725,460,{b:1,z:22,c:following?C.g:C.n})}},
+
+{tab:'Magnetic locking',title:'Turn the rotor first, then the poles lock',
+notes:['Rotate the rotor by some external means until it is close to synchronous speed.','Then switch on the DC excitation. Each rotor pole now stays opposite an unlike stator pole and the two lock magnetically.','After locking, the external drive can be removed. The motor keeps running at exactly Ns.'],
+init(){S={drive:false,dc:false,fa:0,ra:1.6,v:0}},
+ui(){toggle('1. External drive','drive');toggle('2. DC excitation','dc');btn('Reset',()=>{scenes[cur].init();build()})},
+draw(dt){const W=4;const n=Math.ceil(dt/.004)||0;for(let i=0;i<n;i++){const d=dt/n;S.fa+=W*d;let a=0;if(S.dc)a+=14*Math.sin(S.fa-S.ra)-2.5*(Math.abs(S.v-W)<1.5?S.v-W:.3*S.v);if(S.drive)a+=(W-S.v)*1.5;else if(!S.dc)a-=.35*S.v;S.v+=a*d;S.ra+=S.v*d}
+ stator(300,270,170,S.fa);rotor(300,270,105,S.ra+Math.PI,S.dc);
+ const lock=S.dc&&Math.abs(S.v-W)<.15;if(lock){line([pt(300,270,108,S.ra),pt(300,270,150,S.fa)],C.g,4,[5,5]);line([pt(300,270,108,S.ra+Math.PI),pt(300,270,150,S.fa+Math.PI)],C.g,4,[5,5])}
+ if(S.drive){box(560,120,330,60,null,C.accent);txt('External drive is turning the shaft',725,150,{z:17})}
+ const r=Math.max(0,Math.min(1.1,S.v/W));box(640,230,70,220,null,C.line);box(640,450-r*200,70,r*200,lock?C.g:C.accent);line([[620,250],[730,250]],C.fg,2,[6,4]);txt('Ns',760,250,{b:1});txt('rotor speed',675,475,{c:C.muted});
+ txt(lock?(S.drive?'Locked. Now remove the drive.':'Locked: running at Ns'):S.dc?'Excited but not in step':S.drive?'Speeding up. Switch on DC near Ns.':'Press 1 to turn the rotor',300,500,{b:1,z:22,c:lock?C.g:C.fg})}},
+
+{tab:'Starting methods',title:'Four ways to start a synchronous motor',
+notes:['Damper winding: copper bars in the pole faces, short circuited by end rings like a squirrel cage. With the field unexcited and no load, the motor starts as an induction motor. Near Ns the DC is switched on and it pulls into step. This is an induction start, synchronous run motor.','Pony motor: a small induction motor geared to the shaft brings the rotor near Ns, DC is switched on, then the pony motor is switched off or decoupled.','Exciter as DC motor: the exciter is fed from a separate DC supply and drives the rotor up to speed.','DC generator load as DC motor: the DC generator that is normally the load is first run as a motor to drive the rotor, and is then driven by the synchronous motor.','Extra for teachers: in practice the field winding is usually closed through a resistor during damper starting, to limit the high voltage induced in it.'],
+init(){S={m:0,k:0}},
+ui(){choose('m',['Damper winding','Pony motor','Exciter as DC motor','DC generator as DC motor'],()=>S.k=0);btn('Replay',()=>S.k=0)},
+draw(dt){S.k+=dt;const k=S.k%14,step=k<4?0:k<8?1:k<10?2:3,sp=k<8?k/8*.95:k<10?.95+(k-8)*.025:1;S.a=(S.a||0)+dt*sp*5;
+ const M=[['Apply 3-phase supply, field off','Damper bars give induction torque','Near Ns: switch on DC','Pulls into step and runs at Ns'],['Start the pony motor','It drives the rotor up to speed','Near Ns: switch on DC','Disconnect the pony motor'],['Feed the exciter from a DC supply','Exciter runs as motor, drives rotor','Near Ns: switch on field','Exciter goes back to generating'],['Run the DC generator as a motor','It drives the rotor up to speed','Near Ns: switch on field','Synchronous motor now drives it']][S.m];
+ M.forEach((s,i)=>{box(40,60+i*70,400,54,null,i==step?C.accent:C.line,i==step?5:2);txt((i+1)+'. '+s,58,87+i*70,{a:'left',b:i==step,z:17,c:i<=step?C.fg:C.muted})});
+ const spin=(a,b,r,name,on)=>{circ(a,b,r,C.panel,on?C.accent:C.line,5);for(let i=0;i<3;i++)line([[a,b],pt(a,b,r-6,S.a+i*TAU/3)],C.muted,3);txt(name,a,b+r+22,{z:16})};
+ if(S.m==0){circ(700,210,150,null,C.line,26);x.save();x.translate(700,210);x.rotate(S.a);circ(0,0,92,null,C.muted,2);for(const q of [0,Math.PI]){x.save();x.rotate(q);box(20,-34,64,68,step>1?(q?C.s:C.n):C.line);box(76,-55,22,110,C.line);for(let i=-2;i<=2;i++)circ(87,i*21,7,C.copper,step==1?C.accent:null,3);x.restore()}x.restore();txt('copper damper bars in the pole faces, joined by end rings',700,390,{z:16,c:C.muted})}
+ else{line([[560,210],[850,210]],C.muted,10);spin(700,210,80,'Synchronous motor',step>1);const on=S.m==1?step<3:true;const name=['','Pony motor','Exciter (DC)','DC generator'][S.m];spin(S.m==1?(step<3?545:505):875,210,52,name,on&&step<2);
+  txt(step<2?'power flows into the synchronous motor':step==2?'DC field on':S.m==1?'pony motor uncoupled':'synchronous motor drives the DC machine',705,360,{b:1,c:C.accent})}
+ txt('rotor speed '+Math.round(sp*100)+'% of Ns',480,480,{b:1});box(230,500,500,18,null,C.line);box(230,500,500*sp,18,step==3?C.g:C.accent)}},
+
+{tab:'Load and hunting',title:'Load angle and hunting',
+notes:['On load the rotor keeps the same speed but falls back by a small angle, the load angle α (also written δ). Heavier load gives a larger angle.','A sudden change in load makes the rotor swing about its new position before settling. This is hunting, surging or phase swinging.','If the load changes at the natural frequency of the rotor, resonance builds up and the rotor can fall out of synchronism.','Damper windings on the pole shoes reduce hunting. Switch them off and apply a sudden load to compare.'],
+init(){S={load:.2,d:.2,v:0,damp:true,a:0,h:[],out:false}},
+ui(){slider('Mechanical load','load',0,1.15,0.05);btn('Sudden load change',()=>{S.load=S.load>.45?.15:.75;$('r_load').value=S.load});toggle('Damper windings','damp');btn('Restart',()=>{scenes[cur].init();build()})},
+draw(dt){const n=Math.ceil(dt/.004)||0;for(let i=0;i<n;i++){const h=dt/n;if(!S.out){S.v+=(20*(S.load-Math.sin(S.d))-(S.damp?4.5:.35)*S.v)*h;S.d+=S.v*h;if(S.d>Math.PI)S.out=true}}
+ S.a+=dt*1.2;const ra=S.out?0:S.a-S.d;if(dt){S.h.push(Math.min(S.d,Math.PI));if(S.h.length>300)S.h.shift()}
+ stator(250,270,170,S.a);rotor(250,270,105,ra+Math.PI);line([[250,270],pt(250,270,150,S.a)],C.fg,2,[6,5]);
+ if(!S.out){x.beginPath();x.arc(250,270,128,S.a,ra,S.d>0);x.strokeStyle=C.accent;x.lineWidth=7;x.stroke()}
+ txt(S.out?'Out of synchronism: the motor stops':'load angle = '+Math.round(S.d*180/Math.PI)+'°',250,500,{b:1,z:22,c:S.out?C.n:C.accent});
+ graph(520,110,400,300,'time','load angle');for(const g of [0,30,60,90]){const y=360-g/180*250/.75;line([[520,y],[920,y]],C.line,1,[4,6]);txt(g+'°',505,y,{z:14,c:C.muted})}
+ line(S.h.map((v,i)=>[520+i*1.33,Math.max(110,Math.min(410,360-v*180/Math.PI/180*250/.75))]),C.accent,3);
+ txt(S.damp?'Dampers on: swings die quickly':'Dampers off: long swinging (hunting)',720,475,{b:1})}},
+
+{tab:'V-curves',title:'V-curve and inverted V-curve',
+notes:['With constant input, changing the field current changes the armature current. The graph is V shaped.','The inverted V-curve shows power factor against field current. Its peak is unity power factor, where armature current is minimum.','Under excited: lagging power factor. Over excited: leading power factor.'],
+init(){S={E:.75,P:.5,auto:true,k:0}},
+ui(){slider('Field current','E',.75,1.55,.01);$('r_E').addEventListener('input',()=>S.auto=false);btn('Sweep automatically',()=>S.auto=true);const L=[.25,.5,.7];S.li=S.li??1;choose('li',['Light load','Half load','Heavy load'],()=>S.P=L[S.li])},
+draw(dt){if(S.auto){S.k+=dt*.6;S.E=1.15-.39*Math.cos(S.k);$('r_E').value=S.E}
+ const f=(E,P)=>{const q=E*Math.sqrt(1-(P/E)**2)-1,I=Math.hypot(P,q);return{q,I,pf:P/I}};
+ const X=(E,a)=>a+(E-.75)/.8*340;
+ graph(50,60,340,190,'field current','armature current I');graph(50,320,340,160,'field current','power factor');
+ for(const P of [.25,.5,.7]){const a=[],b=[];for(let E=.75;E<=1.551;E+=.01){const r=f(E,P);a.push([X(E,50),250-(r.I-.15)*215]);b.push([X(E,50),480-r.pf*150])}const c=P==S.P?C.accent:C.line;line(a,c,P==S.P?4:2);line(b,c,P==S.P?4:2)}
+ const r=f(S.E,S.P),unity=Math.abs(r.q)<.04,c=unity?C.g:r.q<0?C.n:C.s;
+ line([[X(S.E,50),60],[X(S.E,50),480]],C.muted,1,[5,5]);circ(X(S.E,50),250-(r.I-.15)*215,8,c);circ(X(S.E,50),480-r.pf*150,8,c);
+ const ox=560,oy=270;arrow(ox,oy,ox+330,oy,C.fg);txt('V (supply voltage)',ox+260,oy+24,{z:16});arrow(ox,oy,ox+S.P*330,oy-r.q*230,c,6);txt('I',ox+S.P*330+20,oy-r.q*230,{c,b:1,z:24});
+ txt(unity?'Unity power factor: minimum current':r.q<0?'Under excited: current lags':'Over excited: current leads',700,60,{b:1,z:22,c});txt('power factor '+r.pf.toFixed(2)+'   current '+r.I.toFixed(2)+' per unit',700,500,{z:18})}},
+
+{tab:'Applications',title:'Where synchronous motors are used',
+notes:['Power factor correction: an over-excited motor (synchronous condenser) draws leading current.','Constant speed loads: DC generator drives, rubber mills, textile mills, pumps, ship propulsion and compressors.','Voltage regulation at the end of long transmission lines, where inductive loads make the voltage vary.','Single phase fractional HP synchronous motors are used in clocks and stroboscopes.'],
+init(){S={m:0,cond:false,a:0}},
+ui(){choose('m',['Power factor correction','Constant speed drive','Clock'],()=>{});toggle('Connect synchronous condenser','cond')},
+draw(dt){S.a+=dt;const a=S.a;
+ if(S.m==0){const q=S.cond?.05:.75,ox=480,oy=130;arrow(ox,oy,ox+380,oy,C.fg);txt('V',ox+400,oy,{b:1});arrow(ox,oy,ox+260,oy+q*300,C.n,6);txt('line current',ox+270,oy+q*300+30,{c:C.n});if(S.cond){arrow(ox+260,oy+225,ox+260,oy+20,C.s,5);txt('leading current from motor',ox+275,oy+150,{a:'left',z:16,c:C.s})}
+  box(50,100,220,90,null,C.line);txt('Factory load',160,135,{b:1});txt('inductive, lagging',160,165,{z:15,c:C.muted});box(50,280,220,90,null,S.cond?C.s:C.line,S.cond?5:2);txt('Over-excited motor',160,315,{b:1});txt(S.cond?'connected':'not connected',160,345,{z:15,c:C.muted});
+  const pf=260/Math.hypot(260,q*300);txt('line power factor = '+pf.toFixed(2),480,480,{b:1,z:26,c:S.cond?C.g:C.n})}
+ else if(S.m==1){[170,480,790].forEach((c,i)=>{const n=['Textile mill roller','Pump','Ship propeller'][i];circ(c,240,100,null,C.line,6);const bl=[12,6,3][i];for(let j=0;j<bl;j++){const g=a*3+j*TAU/bl;i?line([[c,240],pt(c,240,75,g+.4),pt(c,240,85,g)],C.accent,i==2?22:8):line([[c,240],pt(c,240,90,g)],C.accent,5)}circ(c,240,16,C.fg);txt(n,c,375,{b:1})});txt('Speed stays fixed by the supply frequency',480,480,{b:1,z:24})}
+ else{circ(480,260,190,null,C.fg,8);for(let i=0;i<12;i++)line([pt(480,260,165,i*TAU/12),pt(480,260,182,i*TAU/12)],C.fg,4);line([[480,260],pt(480,260,100,a*TAU/120-1.6)],C.fg,9);line([[480,260],pt(480,260,145,a*TAU/10-1.57)],C.s,5);line([[480,260],pt(480,260,160,a*TAU-1.57)],C.n,2);txt('Fixed frequency gives fixed speed, so the clock keeps time',480,495,{b:1,z:22})}}},
+
+{tab:'Vs induction',title:'Synchronous motor and induction motor compared',
+notes:['Move the load slider: the synchronous rotor keeps pace, the induction rotor slows slightly.'],
+table:[['Constant average speed at any load','Speed falls slightly at higher load'],['Any power factor, unity, leading or lagging, by changing excitation','Lagging power factor only'],['Not self-starting; needs damper winding or external means','Self-starting'],['Torque changes less with applied voltage','Torque changes much more with applied voltage'],['Needs DC excitation','No DC excitation'],['Complicated construction','Simple and robust'],['Bulky for the same horsepower','Comparatively light'],['Costs more','Costs less'],['Special uses: constant speed, power factor improvement','General industrial use']],
+init(){S={load:.3,a:0,b:0}},
+ui(){slider('Load','load',0,1,.05)},
+draw(dt){const slip=.01+.05*S.load;S.a+=dt*3;S.b+=dt*3*(1-slip);const lag=S.load*.6;
+ stator(250,260,150,S.a);rotor(250,260,95,S.a-lag+Math.PI);
+ stator(710,260,150,S.a);circ(710,260,95,C.line);for(let i=0;i<10;i++)circ(...pt(710,260,75,S.b+i*TAU/10),9,C.copper);line([[710,260],pt(710,260,93,S.b)],C.fg,4);
+ txt('Synchronous',250,50,{b:1,z:24});txt('Induction',710,50,{b:1,z:24});txt('1500 rpm (= Ns)',250,465,{b:1,z:24,c:C.g});txt(Math.round(1500*(1-slip))+' rpm (slip '+(slip*100).toFixed(1)+'%)',710,465,{b:1,z:24,c:C.accent});txt('Example: 50 Hz, 4 pole machines. Slip is illustrative.',480,515,{z:15,c:C.muted})}}
+];
+function build(){$('ctl').innerHTML='';scenes[cur].ui()}
+function go(i){cur=(i+scenes.length)%scenes.length;const s=scenes[cur];s.init();build();$('title').textContent=(cur+1)+'. '+s.title;cv.setAttribute('aria-label',s.title);
+ [...$('tabs').children].forEach((e,j)=>e.setAttribute('aria-pressed',j==cur));
+ $('notes').innerHTML='<ul>'+s.notes.map(n=>'<li>'+n+'</li>').join('')+'</ul>'+(s.table?'<div class="wrap"><table><tr><th>Synchronous motor</th><th>Induction motor</th></tr>'+s.table.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</table></div>':'');$('prev').disabled=!cur;$('next').disabled=cur==scenes.length-1;if(location.hash!=='#s'+cur)history.replaceState(null,'','#s'+cur)}
+scenes.forEach((s,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+s.tab;b.onclick=()=>go(i);$('tabs').append(b)});
+const setPause=()=>{paused=!paused;$('pause').textContent=paused?'Play':'Pause'};
+$('pause').onclick=setPause;$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;if(e.key=='ArrowRight'&&cur<scenes.length-1)go(cur+1);if(e.key=='ArrowLeft'&&cur>0)go(cur-1);if(e.key==' '&&e.target.tagName!='BUTTON'){e.preventDefault();setPause()}});
+let last=performance.now();
+function frame(now){const dt=paused?0:Math.min(.05,Math.max(0,(now-last)/1000))*$('spd').value;last=now;col();
+ const w=cv.clientWidth*devicePixelRatio,h=Math.round(w*540/960);if(cv.width!=Math.round(w)){cv.width=Math.round(w);cv.height=h}
+ x.setTransform(cv.width/960,0,0,cv.width/960,0,0);x.clearRect(0,0,960,540);scenes[cur].draw(dt);requestAnimationFrame(frame)}
+{const m=/^#s(\d+)$/.exec(location.hash);go(m?+m[1]:0)}addEventListener('hashchange',()=>{const m=/^#s(\d+)$/.exec(location.hash);if(m&&+m[1]!=cur)go(+m[1])});requestAnimationFrame(frame);
+</script>
+
+</body>
+</html>
