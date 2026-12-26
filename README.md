@@ -1,6 +1,6 @@
 # Electrical machines and meters: animated lessons
 
-22 classroom animations: the synchronous motor, motor starters and electrical meters.
+23 classroom animations: the synchronous motor, motor starters and electrical meters.
 
 - `index.html` is the contents page. Every card opens one animation.
 - `synchronous-motor.html` holds 9 animations (open a single one with `#s0` to `#s8`).

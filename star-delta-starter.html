@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Step-by-step animated diagram of a star-delta starter for a three-phase squirrel cage induction motor, with colour-coded R, Y and B phase currents.">
+<title>Star-delta starter, animated</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="hopes.css">
+<style>
+/* Layout: wide diagram card on top, caption with status chips and controls below. */
+:root{
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  --bg:#eef2f5; --surface:#ffffff; --fg:#14202b; --muted:#566879; --line:#cdd7df; --off:#aab6c1;
+  --r:#d6342f; --y:#d99200; --b:#2563d6; --hot:#e8590c;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e151c; --surface:#16202a; --fg:#e7eef4; --muted:#95a6b6; --line:#2a3846; --off:#465869;
+  --r:#ff6b63; --y:#ffd23f; --b:#6aa8ff; --hot:#ff8a3d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e151c; --surface:#16202a; --fg:#e7eef4; --muted:#95a6b6; --line:#2a3846; --off:#465869;
+  --r:#ff6b63; --y:#ffd23f; --b:#6aa8ff; --hot:#ff8a3d; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.5}
+.page{padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+h1{margin:0;font-size:clamp(1.5rem,2.6vw,2.2rem);font-weight:600;line-height:1.15;text-wrap:balance}
+.sub{margin:4px 0 0;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.95rem}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:26px;height:6px;border-radius:3px;display:inline-block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.scroll{overflow-x:auto;padding:8px}
+#dia{display:block;width:100%;min-width:780px;height:auto}
+.abbr{margin:0;padding:0 4px;color:var(--muted);font-size:.85rem}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 32px;padding:20px 22px;align-items:end}
+.stepno{font-family:var(--mono);font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h2{margin:2px 0 8px;font-size:1.5rem;font-weight:600;line-height:1.2;text-wrap:balance}
+#cap{margin:0;font-size:1.1rem;max-width:66ch;min-height:7.6em}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.chip{border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.98rem;min-width:0}
+.chip b{display:block;font-family:var(--mono);font-weight:500;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ctl{display:flex;flex-direction:column;gap:12px;align-items:flex-end;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.btn{font:inherit;font-weight:600;padding:.6rem 1.05rem;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.btn.primary{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn:disabled{opacity:.4;cursor:default}
+.dots{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.dots button{font-family:var(--mono);width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;font-size:.95rem}
+.dots button[aria-current="step"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+@media (max-width:820px){.panel{grid-template-columns:minmax(0,1fr)}.ctl,.row,.dots{align-items:flex-start;justify-content:flex-start}#cap{min-height:0}}
+
+/* diagram */
+.t{font-family:var(--sans);font-size:12px;fill:var(--fg)}
+.t.m{fill:var(--muted);font-size:11px}
+.t.b{font-weight:600}
+.t.c{text-anchor:middle}
+.t.e{text-anchor:end}
+.sym{fill:none;stroke:var(--fg);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mech{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+.term{fill:var(--surface);stroke:var(--fg);stroke-width:2}
+.dot{fill:var(--fg)}
+.bus{fill:none;stroke-width:3;opacity:.9}
+.fuse{fill:var(--surface);stroke:var(--fg);stroke-width:2}
+.seg{fill:none;stroke:var(--off);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:stroke .25s,opacity .25s}
+.seg.thick{stroke-width:4}
+.seg.live{stroke:var(--c);opacity:.5}
+.seg.on{stroke:var(--ac,var(--c));opacity:.95;stroke-width:3.2}
+.seg.thick.on{stroke-width:4.4}
+.arrow{fill:var(--ac,var(--c));stroke:var(--surface);stroke-width:1.2;paint-order:stroke}
+.ib{transition:transform .5s ease}
+#isw_R{transform-origin:520px 190px}#isw_Y{transform-origin:620px 190px}#isw_B{transform-origin:720px 190px}
+.ictp-open #isw_R,.ictp-open #isw_Y,.ictp-open #isw_B{transform:rotate(26deg)}
+.ibar{transition:transform .5s ease}
+.ictp-open .ibar{transform:translateX(8px)}
+#lbl_run,#lbl_off,#lbl_start{transition:fill .3s}
+.pos-run #lbl_run,.pos-off #lbl_off,.pos-start #lbl_start{fill:var(--fg);font-weight:700}
+.ic{fill:none;stroke:var(--muted);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s}
+.pos-run #ic_delta,.pos-start #ic_star{stroke:var(--fg);stroke-width:3.2}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="hp-bar"><a class="back" href="./">&larr; All animations</a><span class="hp-mini"><img src="hopes-logo.svg" width="34" height="34" alt="HOPES Academy logo">HOPES ACADEMY</span></div>
+<div class="page">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Star-delta starter</h1>
+      <p class="sub">Current flow for a three-phase squirrel cage induction motor</p>
+    </div>
+    <div class="legend" aria-label="Colour key">
+      <span><i style="background:var(--r)"></i>R phase</span>
+      <span><i style="background:var(--y)"></i>Y phase</span>
+      <span><i style="background:var(--b)"></i>B phase</span>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="scroll">
+<svg id="dia" viewBox="0 0 980 744" role="img" aria-labelledby="dt dd" class="pos-off ictp-open">
+  <title id="dt">Star-delta starter circuit</title>
+  <desc id="dd">Three-phase supply, I.C.T.P. switch and fuses feed stator windings 1-2, 3-4 and 5-6. A changeover switch joins winding ends 4, 2 and 6 together for START (star) or connects them to the supply lines for RUN (delta).</desc>
+
+  <!-- supply buses -->
+  <path class="bus" style="stroke:var(--r)" d="M430,60 H780"/>
+  <path class="bus" style="stroke:var(--y)" d="M430,84 H513 a7,7 0 0 1 14,0 H780"/>
+  <path class="bus" style="stroke:var(--b)" d="M430,108 H513 a7,7 0 0 1 14,0 H613 a7,7 0 0 1 14,0 H780"/>
+
+  <g id="wires"></g>
+  <g id="W12" transform="translate(230,290) rotate(90)"></g>
+  <g id="W34" transform="translate(110,480) rotate(-27.76)"></g>
+  <g id="W56" transform="translate(350,480) rotate(-152.24)"></g>
+  <g id="isw_R" class="ib"></g><g id="isw_Y" class="ib"></g><g id="isw_B" class="ib"></g>
+  <g id="cb_4"></g><g id="cb_2"></g><g id="cb_6"></g>
+
+  <!-- supply labels -->
+  <text class="t b" x="290" y="68">3-PHASE</text><text class="t b" x="290" y="82">AC SUPPLY</text>
+  <circle class="term" cx="430" cy="60" r="4" style="stroke:var(--r)"/><text class="t b" x="408" y="65" style="fill:var(--r)">R</text>
+  <circle class="term" cx="430" cy="84" r="4" style="stroke:var(--y)"/><text class="t b" x="408" y="89" style="fill:var(--y)">Y</text>
+  <circle class="term" cx="430" cy="108" r="4" style="stroke:var(--b)"/><text class="t b" x="408" y="113" style="fill:var(--b)">B</text>
+  <circle class="dot" cx="520" cy="60" r="4.5"/><circle class="dot" cx="620" cy="84" r="4.5"/><circle class="dot" cx="720" cy="108" r="4.5"/>
+
+  <!-- I.C.T.P. switch and fuses -->
+  <path class="mech ibar" d="M520,170 H720"/>
+  <circle class="term" cx="520" cy="150" r="3.5"/><circle class="term" cx="620" cy="150" r="3.5"/><circle class="term" cx="720" cy="150" r="3.5"/>
+  <circle class="dot" cx="520" cy="190" r="3.5"/><circle class="dot" cx="620" cy="190" r="3.5"/><circle class="dot" cx="720" cy="190" r="3.5"/>
+  <rect class="fuse" x="513" y="212" width="14" height="34"/><rect class="fuse" x="613" y="212" width="14" height="34"/><rect class="fuse" x="713" y="212" width="14" height="34"/>
+  <text class="t b" x="748" y="174">I.C.T.P. switch</text>
+  <text class="t b" x="748" y="233">Fuses</text>
+
+  <!-- nodes -->
+  <circle class="dot" cx="520" cy="480" r="4.5"/><circle class="dot" cx="620" cy="520" r="4.5"/><circle class="dot" cx="720" cy="290" r="4.5"/>
+
+  <!-- stator -->
+  <text class="t b" x="60" y="250">STATOR WINDINGS</text>
+  <circle class="dot" cx="230" cy="290" r="4"/><circle class="dot" cx="230" cy="390" r="4"/>
+  <circle class="dot" cx="110" cy="480" r="4"/><circle class="dot" cx="205" cy="430" r="4"/>
+  <circle class="dot" cx="350" cy="480" r="4"/><circle class="dot" cx="255" cy="430" r="4"/>
+  <text class="t b e" x="218" y="286">1</text><text class="t b" x="240" y="398">2</text>
+  <text class="t b e" x="98" y="486">3</text><text class="t b e" x="194" y="442">4</text>
+  <text class="t b" x="360" y="486">5</text><text class="t b" x="266" y="442">6</text>
+  <text class="t m" x="262" y="332">winding 1-2</text><text class="t m" x="60" y="440">winding 3-4</text><text class="t m" x="300" y="440">winding 5-6</text>
+
+  <!-- changeover switch -->
+  <path id="gang" class="mech" d="M539,601 H739"/>
+  <circle class="term" cx="520" cy="582" r="3.5"/><circle class="term" cx="620" cy="582" r="3.5"/><circle class="term" cx="720" cy="582" r="3.5"/>
+  <circle class="term" cx="520" cy="658" r="3.5"/><circle class="term" cx="620" cy="658" r="3.5"/><circle class="term" cx="720" cy="658" r="3.5"/>
+  <circle class="dot" cx="520" cy="620" r="4.5"/><circle class="dot" cx="620" cy="620" r="4.5"/><circle class="dot" cx="720" cy="620" r="4.5"/>
+  <text class="t b e" x="508" y="640">4</text><text class="t b e" x="608" y="640">2</text><text class="t b e" x="708" y="640">6</text>
+  <text id="lbl_run" class="t m" x="775" y="586">RUN (delta)</text>
+  <text id="lbl_off" class="t m" x="775" y="624">OFF</text>
+  <text id="lbl_start" class="t m" x="775" y="662">START (star)</text>
+  <path id="ic_delta" class="ic" d="M905,558 L921,586 L889,586 Z"/><text class="t m c" x="905" y="604">DELTA</text>
+  <path id="ic_star" class="ic" d="M905,656 L893,638 M905,656 L917,638 M905,656 V674"/><text class="t m c" x="905" y="692">STAR</text>
+  <text class="t m c" x="620" y="712">Star point (ends 4, 2, 6 joined)</text>
+  <text class="t b c" x="620" y="732">CHANGEOVER SWITCH</text>
+
+  <!-- rotor -->
+  <circle cx="150" cy="640" r="58" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="6 5"/>
+  <g id="rotor"><circle cx="150" cy="640" r="46" fill="var(--surface)" stroke="var(--fg)" stroke-width="2.2"/>
+    <path class="sym" d="M104,640 H196 M150,594 V686 M117,607 L183,673 M183,607 L117,673"/>
+    <circle cx="150" cy="640" r="5" class="dot"/><circle cx="184" cy="640" r="6" fill="var(--hot)"/></g>
+  <text class="t b c" x="150" y="724">Squirrel cage rotor</text>
+
+  <g id="arrows"></g>
+</svg>
+    </div>
+  </section>
+  <p class="abbr">I.C.T.P. = iron-clad triple pole switch. Arrows show the path each phase current takes. In AC the direction reverses 50 times a second.</p>
+
+  <section class="card panel">
+    <div>
+      <div class="stepno" id="stepno"></div>
+      <h2 id="ttl"></h2>
+      <p id="cap" aria-live="polite"></p>
+      <div class="chips">
+        <div class="chip"><b>Connection</b><span id="c1"></span></div>
+        <div class="chip"><b>Voltage across each winding</b><span id="c2"></span></div>
+        <div class="chip"><b>Rotor</b><span id="c3"></span></div>
+      </div>
+    </div>
+    <div class="ctl">
+      <div class="dots" id="dots" role="group" aria-label="Go to step"></div>
+      <div class="row">
+        <button class="btn" id="back" type="button">Back</button>
+        <button class="btn primary" id="next" type="button">Next</button>
+        <button class="btn" id="auto" type="button" aria-pressed="false">Auto-play</button>
+        <button class="btn" id="slow" type="button" aria-pressed="false">Slow arrows</button>
+        <button class="btn" id="reset" type="button">Restart</button>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+<footer class="hopes">
+<div class="hw">
+<div class="hb"><img src="hopes-logo.svg" width="76" height="76" alt="HOPES Academy logo"><div><strong>HOPES ACADEMY</strong><span>nurtures success</span></div></div>
+<div><h3>Courses</h3><ul><li>Board (State / CBSE)</li><li>IIT-JEE</li><li>NEET</li><li>MHTCET</li><li>NDA</li><li>NATA</li><li>Sciences</li><li>Spoken English</li><li>Personality development</li><li>Group discussion (GD)</li><li>Interview preparation</li></ul></div>
+<div><h3>Contact</h3><p><a href="tel:9890913111">9890913111</a></p><p>Padole Hospital Sq., Behind Haldiram's, Swavalambi Nagar, Nagpur-22</p><p class="soc">Follow us: <a href="https://www.instagram.com/vishalhopes" target="_blank" rel="noopener">Instagram</a> <a href="https://youtube.com/@vishalhopes263" target="_blank" rel="noopener">YouTube</a> <a href="https://www.facebook.com/vishal.chaudhari.1614460" target="_blank" rel="noopener">Facebook</a></p></div>
+</div>
+</footer>
+
+<script>
+(function(){
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('dia'),wires=document.getElementById('wires'),layer=document.getElementById('arrows');
+function mk(tag,attrs){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e}
+function coil(L){var l=(L-72)/2;return 'M0,0 H'+l.toFixed(1)+' a9,9 0 0 1 18,0'.repeat(1)+' a9,9 0 0 1 18,0 a9,9 0 0 1 18,0 a9,9 0 0 1 18,0 H'+L}
+var LW=107.35;
+var defs=[
+ {id:'Ru',d:'M520,60 V150',p:'r',k:'sup',live:'a'},{id:'Rb',d:'M520,150 V190',p:'r',k:'sup',g:'isw_R',live:'a'},{id:'Rd',d:'M520,190 V480',p:'r',k:'sup',live:'i'},
+ {id:'Yu',d:'M620,84 V150',p:'y',k:'sup',live:'a'},{id:'Yb',d:'M620,150 V190',p:'y',k:'sup',g:'isw_Y',live:'a'},{id:'Yd',d:'M620,190 V520',p:'y',k:'sup',live:'i'},
+ {id:'Bu',d:'M720,108 V150',p:'b',k:'sup',live:'a'},{id:'Bb',d:'M720,150 V190',p:'b',k:'sup',g:'isw_B',live:'a'},{id:'Bd',d:'M720,190 V290',p:'b',k:'sup',live:'i'},
+ {id:'fB',d:'M720,290 H627 a7,7 0 0 0 -14,0 H527 a7,7 0 0 0 -14,0 H230',p:'b',k:'wind',live:'i'},
+ {id:'fR',d:'M520,480 H350',p:'r',k:'wind',live:'i'},
+ {id:'fY',d:'M620,520 H527 a7,7 0 0 0 -14,0 H262 a7,7 0 0 0 -14,0 H237 a7,7 0 0 0 -14,0 H212 a7,7 0 0 0 -14,0 H110 V480',p:'y',k:'wind',live:'i'},
+ {id:'w12',d:coil(100),p:'b',k:'wind',g:'W12'},
+ {id:'w34',d:coil(LW),p:'y',k:'wind',g:'W34'},
+ {id:'w56',d:coil(LW),p:'r',k:'wind',g:'W56'},
+ {id:'e4',d:'M205,430 V556 H475 V620 H520',p:'y',k:'wind'},
+ {id:'e2',d:'M230,390 V544 H513 a7,7 0 0 1 14,0 H575 V620 H620',p:'b',k:'wind'},
+ {id:'e6',d:'M255,430 V532 H513 a7,7 0 0 1 14,0 H613 a7,7 0 0 1 14,0 H675 V620 H720',p:'r',k:'wind'},
+ {id:'b4',d:'M520,620 V582',p:'y',k:'blade',g:'cb_4'},{id:'b2',d:'M620,620 V582',p:'b',k:'blade',g:'cb_2'},{id:'b6',d:'M720,620 V582',p:'r',k:'blade',g:'cb_6'},
+ {id:'s4',d:'M520,582 V480',p:'r',ap:'y',k:'delta',live:'i'},{id:'s2',d:'M620,582 V520',p:'y',ap:'b',k:'delta',live:'i'},{id:'s6',d:'M720,582 V290',p:'b',ap:'r',k:'delta',live:'i'},
+ {id:'t4',d:'M520,658 V690',p:'y',k:'star'},{id:'t2',d:'M620,658 V690',p:'b',k:'star'},{id:'t6',d:'M720,658 V690',p:'r',k:'star'},
+ {id:'ml',d:'M520,690 H620',p:'y',k:'star'},{id:'mr',d:'M720,690 H620',p:'r',k:'star'}
+];
+var segs=defs.map(function(s){
+  var el=mk('path',{d:s.d,class:'seg'+(s.live==='a'?' live':'')+(s.g&&s.k!=='wind'&&s.k!=='sup'?' thick':'')});
+  el.style.setProperty('--c','var(--'+s.p+')');el.style.setProperty('--ac','var(--'+(s.ap||s.p)+')');
+  var host=s.g?document.getElementById(s.g):null;(host||wires).appendChild(el);
+  var len=el.getTotalLength(),n=Math.max(2,Math.round(len/46)),arrows=[],ah=host||layer;
+  for(var i=0;i<n;i++){
+    var a=mk('path',{d:'M-7,-5.5 L7,0 L-7,5.5 L-3,0 Z',class:'arrow'});
+    a.style.setProperty('--c','var(--'+s.p+')');a.style.setProperty('--ac','var(--'+(s.ap||s.p)+')');a.style.display='none';ah.appendChild(a);arrows.push(a);
+  }
+  return {k:s.k,live:s.live,el:el,len:len,arrows:arrows,on:false};
+});
+
+var STEPS=[
+ {t:'The I.C.T.P. switch is open',x:'The supply stops at the open I.C.T.P. switch. The fuses, the windings and the changeover switch are all dead, and the motor is stopped.',c:['None','0 V','Stopped'],s:{ictp:0,pos:'off',spin:0}},
+ {t:'Close the I.C.T.P. switch',x:'Supply voltage now reaches the start of each winding (terminals 1, 3 and 5) and the RUN contacts of the changeover switch. The changeover switch is still OFF, so each winding has only one end connected and no current flows.',c:['None','0 V','Stopped'],s:{ictp:1,pos:'off',spin:0}},
+ {t:'Changeover switch to START: star connection',x:'The blades drop onto the START contacts and join terminals 4, 2 and 6 together. That common point is the star point. Each winding receives only 415 \u00f7 \u221a3, about 240 V, so the starting current is roughly one third of the direct-start value. The rotor begins to turn.',c:['Star','\u2248 240 V','Starting, low speed'],s:{ictp:1,pos:'start',spin:150}},
+ {t:'The motor accelerates in star',x:'Stay in START while the motor gains speed, up to about 80% of full speed. Follow each arrow colour: the current enters at the start of its winding, passes through to the far end and meets the other two at the star point.',c:['Star','\u2248 240 V','Accelerating'],s:{ictp:1,pos:'start',spin:380}},
+ {t:'Changeover switch to RUN: delta connection',x:'The blades pass through OFF for an instant, then lift onto the RUN contacts. The far end of each winding now joins the start of the next one, closing a triangle. Every winding receives the full 415 V, and the motor runs at full speed and torque.',c:['Delta','415 V','Full speed'],s:{ictp:1,pos:'run',spin:560}},
+ {t:'Stop the motor',x:'Move the changeover switch to OFF. All current stops and the rotor coasts to a halt. Open the I.C.T.P. switch as well when the motor must be isolated for maintenance.',c:['None','0 V','Coasting to a stop'],s:{ictp:1,pos:'off',spin:0}}
+];
+var NONE={sup:false,wind:false,blade:false,star:false,delta:false};
+var F=Object.assign({},NONE),want=NONE,holdUntil=0,ictp=false,userSpeed=1,phase=0,step=0;
+var ANG={run:0,off:90,start:180},angCur=90,angTarget=90,rotSpd=0,rotTarget=0,rotAng=0;
+var POLES=[[520,'cb_4'],[620,'cb_2'],[720,'cb_6']];
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var rotor=document.getElementById('rotor'),gang=document.getElementById('gang');
+
+function setSwitch(a){
+  POLES.forEach(function(p){document.getElementById(p[1]).setAttribute('transform','rotate('+a.toFixed(1)+' '+p[0]+' 620)')});
+  var r=a*Math.PI/180,bx=19*Math.sin(r),by=620-19*Math.cos(r);
+  gang.setAttribute('d','M'+(520+bx).toFixed(1)+','+by.toFixed(1)+' H'+(720+bx).toFixed(1));
+}
+var ttl=document.getElementById('ttl'),cap=document.getElementById('cap'),stepno=document.getElementById('stepno'),
+    dots=document.getElementById('dots'),back=document.getElementById('back'),next=document.getElementById('next'),
+    c1=document.getElementById('c1'),c2=document.getElementById('c2'),c3=document.getElementById('c3');
+STEPS.forEach(function(st,i){
+  var b=document.createElement('button');b.type='button';b.textContent=i+1;
+  b.setAttribute('aria-label','Go to step '+(i+1)+': '+st.t);b.addEventListener('click',function(){stopAuto();apply(i)});dots.appendChild(b);
+});
+function apply(i){
+  step=i;var st=STEPS[i],s=st.s,now=performance.now();
+  var wasClosed=ictp;ictp=!!s.ictp;
+  var load=ictp&&s.pos!=='off';
+  want={sup:load,wind:load,blade:load,star:load&&s.pos==='start',delta:load&&s.pos==='run'};
+  rotTarget=s.spin;angTarget=ANG[s.pos];
+  if(ictp&&!wasClosed)holdUntil=now+550;
+  var c=svg.classList;
+  c.toggle('ictp-open',!ictp);c.toggle('pos-run',s.pos==='run');c.toggle('pos-off',s.pos==='off');c.toggle('pos-start',s.pos==='start');
+  segs.forEach(function(g){if(g.live==='i')g.el.classList.toggle('live',ictp)});
+  stepno.textContent='Step '+(i+1)+' of '+STEPS.length;ttl.textContent=st.t;cap.textContent=st.x;
+  c1.textContent=st.c[0];c2.textContent=st.c[1];c3.textContent=st.c[2];
+  Array.prototype.forEach.call(dots.children,function(b,j){if(j===i)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+  back.disabled=i===0;next.disabled=i===STEPS.length-1;
+  if(location.hash!=='#s'+i)history.replaceState(null,'','#s'+i);
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!reduce)phase+=dt*80*userSpeed;
+  if(angCur!==angTarget){var d=angTarget-angCur,st=dt*150;angCur=Math.abs(d)<=st?angTarget:angCur+Math.sign(d)*st;setSwitch(angCur)}
+  var ok=angCur===angTarget&&now>=holdUntil,eff=ok?want:NONE;
+  for(var key in F)F[key]=!!eff[key];
+  if(ok&&want.sup){rotSpd=rotSpd<rotTarget?Math.min(rotTarget,rotSpd+dt*120):Math.max(rotTarget,rotSpd-dt*120)}
+  else rotSpd=Math.max(0,rotSpd-dt*30);
+  if(!reduce&&rotSpd>0){rotAng=(rotAng+rotSpd*dt)%360;rotor.setAttribute('transform','rotate('+rotAng.toFixed(1)+' 150 640)')}
+  for(var i=0;i<segs.length;i++){
+    var s=segs[i],on=!!F[s.k];
+    if(on!==s.on){s.on=on;s.el.classList.toggle('on',on);for(var j=0;j<s.arrows.length;j++)s.arrows[j].style.display=on?'':'none'}
+    if(!on)continue;
+    var L=s.len,n=s.arrows.length;
+    for(var q=0;q<n;q++){
+      var pos=(phase+q*L/n)%L,pt=s.el.getPointAtLength(pos),fwd=pos+1.5<=L,p2=s.el.getPointAtLength(fwd?pos+1.5:pos-1.5);
+      var ang=Math.atan2(p2.y-pt.y,p2.x-pt.x)*180/Math.PI;if(!fwd)ang+=180;
+      var a=s.arrows[q];a.setAttribute('transform','translate('+pt.x.toFixed(1)+','+pt.y.toFixed(1)+') rotate('+ang.toFixed(1)+')');
+      a.style.opacity=Math.min(1,pos/10,(L-pos)/10).toFixed(2);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+var autoT=0,autoB=document.getElementById('auto');
+function stopAuto(){clearInterval(autoT);autoT=0;autoB.setAttribute('aria-pressed','false');autoB.textContent='Auto-play'}
+function startAuto(){autoB.setAttribute('aria-pressed','true');autoB.textContent='Pause';
+  autoT=setInterval(function(){apply(step<STEPS.length-1?step+1:0)},7000)}
+autoB.addEventListener('click',function(){autoT?stopAuto():startAuto()});
+back.addEventListener('click',function(){stopAuto();if(step>0)apply(step-1)});
+next.addEventListener('click',function(){stopAuto();if(step<STEPS.length-1)apply(step+1)});
+document.getElementById('reset').addEventListener('click',function(){stopAuto();apply(0)});
+var slow=document.getElementById('slow');
+slow.addEventListener('click',function(){var on=slow.getAttribute('aria-pressed')!=='true';slow.setAttribute('aria-pressed',on);userSpeed=on?.5:1});
+document.addEventListener('keydown',function(e){
+  if(e.key==='ArrowRight'&&step<STEPS.length-1){stopAuto();apply(step+1)}
+  if(e.key==='ArrowLeft'&&step>0){stopAuto();apply(step-1)}
+});
+setSwitch(angCur);
+var m0=/^#s(\d+)$/.exec(location.hash);apply(m0&&+m0[1]<STEPS.length?+m0[1]:0);
+addEventListener('hashchange',function(){var m=/^#s(\d+)$/.exec(location.hash);if(m&&+m[1]<STEPS.length&&+m[1]!==step){stopAuto();apply(+m[1])}});
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
